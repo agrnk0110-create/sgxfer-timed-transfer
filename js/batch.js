@@ -189,9 +189,8 @@
   }
 
   function rhythmText(g) {
-    return g.gap
-      ? '每 ' + (g.gap >= 60 ? Math.round(g.gap / 60) + ' 分钟' : g.gap + ' 秒') + '一笔'
-      : '随机 ' + (g.win || 3) + ' 秒内发完';
+    if (g.gap) return '每 ' + (g.gap >= 60 ? Math.round(g.gap / 60) + ' 分钟' : g.gap + ' 秒') + '一笔';
+    return g.win ? '随机 ' + g.win + ' 秒内发完' : '同时发出';
   }
 
   function hhmmss(ts) {
@@ -241,28 +240,36 @@
     }
     const end = start + (n ? offs[n - 1] : 0);
 
-    $('bWinBig').textContent = B.win;
+    $('bWinBig').textContent = B.win ? B.win : '同时';
+    $('bWinEm').textContent = B.win ? '秒内发完' : '发出';
     $('bStart').textContent = hhmmss(start);
     $('bEnd').textContent = hhmmss(end);
-    $('bSpan').textContent = spanText(Math.max(0, end - start));
-    $('bDensity').textContent = n + ' 笔 · 密度随机';
+    $('bSpan').textContent = B.win ? spanText(Math.max(0, end - start)) : '同一秒';
+    $('bDensity').textContent = n + ' 笔 · ' + (B.win ? '密度随机' : '同一秒发出');
 
-    // 密度尺：按秒分桶，柱高 = 该秒笔数
     const ruler = $('bRuler');
     ruler.innerHTML = '';
-    const cols = 16;
-    const bucket = new Array(cols).fill(0);
-    offs.forEach((off) => {
-      const k = Math.min(cols - 1, Math.floor((off / (B.win + 1)) * cols));
-      bucket[k]++;
-    });
-    const peak = Math.max(1, ...bucket);
-    bucket.forEach((c) => {
-      const i2 = document.createElement('i');
-      i2.style.height = (9 + Math.round((c / peak) * 26)) + 'px';
-      if (c === peak && c > 0) i2.className = 'p2';
-      ruler.appendChild(i2);
-    });
+    if (!B.win) {
+      const one = document.createElement('i');
+      one.className = 'p2';
+      one.style.width = '100%';
+      one.style.height = '26px';
+      ruler.appendChild(one);
+    } else {
+      const cols = 16;
+      const bucket = new Array(cols).fill(0);
+      offs.forEach((off) => {
+        const k = Math.min(cols - 1, Math.floor((off / (B.win + 1)) * cols));
+        bucket[k]++;
+      });
+      const peak = Math.max(1, ...bucket);
+      bucket.forEach((c) => {
+        const i2 = document.createElement('i');
+        i2.style.height = (9 + Math.round((c / peak) * 26)) + 'px';
+        if (c === peak && c > 0) i2.className = 'p2';
+        ruler.appendChild(i2);
+      });
+    }
     $('bWinChips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.w) === B.win));
 
     const ww = A.selectedWallet();
@@ -326,7 +333,7 @@
         C.shortAddr(w.address) + ' · ' + (w.tokenBalance != null ? A.fmt6(w.tokenBalance) : '—') + ' DAI</small></span><em>更换 ›</em>'
       : '<span class="bwi">＋</span><span class="bwt"><b>添加付款钱包</b><small>私钥只存在本页内存</small></span><em>›</em>';
 
-    $('b3Count').textContent = n + ' 笔 · ' + B.win + ' 秒内随机发完';
+    $('b3Count').textContent = n + ' 笔 · ' + (B.win ? B.win + ' 秒内随机发完' : '同时发出');
     const list = $('b3Rows');
     list.innerHTML = '';
     const cfg = [
@@ -512,7 +519,7 @@
       A.renderAll();
       close();
       if (bad === 0) {
-        A.resShow('ok', '批量已交给中继', n + ' 笔 · 首笔 ' + C.fmtWhen(start) + ' · ' + B.win + ' 秒内随机发完', { stay: true });
+        A.resShow('ok', '批量已交给中继', n + ' 笔 · 首笔 ' + C.fmtWhen(start) + ' · ' + (B.win ? B.win + ' 秒内随机发完' : '同一秒全部交给中继'), { stay: true });
         A.chime(true);
       } else {
         A.resShow('warn', '部分已提交', ok + ' 笔已交给中继 · ' + bad + ' 笔失败，可在批次清单里重推', { stay: true });
@@ -748,7 +755,7 @@
         '<div class="bp" id="bp2">',
           '<section class="bsec">',
             '<div class="bhl">发送窗口</div>',
-            '<div class="bhn"><b id="bWinBig">3</b><em>秒内发完</em></div>',
+            '<div class="bhn"><b id="bWinBig">3</b><em id="bWinEm">秒内发完</em></div>',
             '<div class="bhr">',
               '<div><span>起始</span><b id="bStart">—</b></div>',
               '<div><span>收尾</span><b id="bEnd">—</b></div>',
@@ -765,6 +772,7 @@
             '<div class="bhd"><b>发送密度</b><span id="bDensity"></span></div>',
             '<div class="bruler" id="bRuler"></div>',
             '<div class="bchips" id="bWinChips">',
+              '<button type="button" data-w="0">同时</button>',
               '<button type="button" data-w="2">2 秒</button>',
               '<button type="button" data-w="3">3 秒</button>',
               '<button type="button" data-w="5">5 秒</button>',
@@ -874,6 +882,7 @@
       if (!b) return;
       B.win = Number(b.dataset.w);
       B._offs = null;
+      B._end = Math.round(B.startTs) + (B.win || 0);
       renderP2(); renderCta();
     });
     $('bStartChips').addEventListener('click', (e) => {
