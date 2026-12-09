@@ -964,16 +964,22 @@
     const past = S.plans.filter((p) => !p.batchId && (C.isTerminal(p.status) || p.status === 'error'))
       .sort((a, b) => b.targetTs - a.targetTs);
     const list = active.concat(past);
-    const bgroups = C.groupBatches(S.plans).filter((g) => !g.stats.allDone);
-    const doing = active.length + bgroups.length;
-    $('plansCount').textContent = doing
-      ? doing + ' 项进行中 · 共 ' + S.plans.length + ' 笔'
-      : '共 ' + S.plans.length + ' 笔';
+    const groupsAll = C.groupBatches(S.plans);
+    const bgroups = groupsAll.filter((g) => !g.stats.allDone);
+    $('plansCount').textContent = '单笔 ' + list.length + ' 笔' +
+      (groupsAll.length ? ' · 批量 ' + groupsAll.length + ' 批' : '');
 
-    if (!list.length && !bgroups.length) {
+    if (!list.length && !groupsAll.length) {
       const d = document.createElement('div');
       d.className = 'pempty';
       d.textContent = '还没有预约。点下面按钮，选收款地址和到点时间，签一笔。';
+      box.appendChild(d);
+      return;
+    }
+    if (!list.length) {
+      const d = document.createElement('div');
+      d.className = 'pempty';
+      d.textContent = '单笔记录为空 · 批量记录见上方卡片。';
       box.appendChild(d);
       return;
     }
