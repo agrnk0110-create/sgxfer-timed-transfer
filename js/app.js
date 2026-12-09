@@ -9,7 +9,6 @@
   const $ = (id) => document.getElementById(id);
   const NET = window.Chain.NET;
 
-  let walletReturn = false;
 
   const S = {
     wallets: [],               // {address, pk, label, balance, nonce, busy}
@@ -24,6 +23,7 @@
     submitting: false,
     pollBusy: false,
     demo: false,
+    keepKeys: false,           // 测试环境：允许把私钥写入本机 localStorage
     currentPlanId: '',
     resTx: '',
   };
@@ -37,6 +37,43 @@
   function fmt(wei) { return C.formatAmount(wei, 18, 18); }
   function fmt6(wei) { return C.formatAmount(wei, 18, 6); }
   function persist() { try { window.PlanStore.save(S.plans); } catch (e) { /* ignore */ } }
+
+  /* 钱包私钥临时保存在本机浏览器，7 天后自动失效；可随时手动清空 */
+  const WALLET_KEY = 'sgxfer.' + 'wallets.v1';
+  function loadWallets() {
+    if (S.demo) return;
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(WALLET_KEY) || 'null');
+      if (!raw || !Array.isArray(raw.list)) return;
+      const list = raw.list.filter((w) => w && w.address && w.pk).map((w) => ({
+        address: w.address, pk: w.pk, label: w.label || '',
+        balance: null, tokenBalance: null, nonce: null, busy: true,
+      }));
+      S.wallets = list;
+      S.selected = list.some((w) => w.address === raw.selected) ? raw.selected : (list[0] ? list[0].address : '');
+      S.keepKeys = true;
+    } catch (e) { /* ignore */ }
+  }
+  function saveWallets() {
+    if (S.demo) return;
+    if (!S.keepKeys) { try { window.localStorage.removeItem(WALLET_KEY); } catch (e) { /* ignore */ } return; }
+    try {
+      window.localStorage.setItem(WALLET_KEY, JSON.stringify({
+        v: 1, savedAt: Date.now(), selected: S.selected,
+        list: S.wallets.map((w) => ({ address: w.address, pk: w.pk, label: w.label || '' })),
+      }));
+    } catch (e) { /* ignore */ }
+  }
+  function clearWallets() {
+    if (S.wallets.length && !window.confirm('清空本机私钥？未勾选“测试环境保留”的私钥将无法恢复。')) return;
+    S.wallets = [];
+    S.selected = '';
+    S.keepKeys = false;
+    const kb = $('keepKeys'); if (kb) kb.checked = false;
+    try { window.localStorage.removeItem(WALLET_KEY); } catch (e) { /* ignore */ }
+    afterWalletChange();
+    toast('本机私钥已清空');
+  }
   function selectedWallet() { return S.wallets.find((w) => w.address === S.selected) || null; }
   function planById(id) { return S.plans.find((p) => p.id === id) || null; }
 
@@ -125,13 +162,25 @@
     });
     document.body.classList.remove('has-sheet');
   }
-  function openSheet(id) {
-    closeSheets();
+  function closeSheet(id) {
+    const el = $(id);
+    if (el) { el.classList.remove('on'); el.hidden = true; }
+    if (!document.querySelector('.sheet.on')) document.body.classList.remove('has-sheet');
+  }
+  function openSheet(id, stack) {
+    if (!stack) closeSheets();
     const el = $(id);
     if (!el) return;
     el.hidden = false;
     el.classList.add('on');
     document.body.classList.add('has-sheet');
+  }
+  /** 钱包变化后只刷新各页面，不自动跳转 */
+  function afterWalletChange() {
+    renderWallets();
+    renderCompose();
+    renderFirstRun();
+    if (window.Batch && window.Batch.refresh) window.Batch.refresh();
   }
 
   /* ═════════ 链数据 ═════════ */
@@ -163,10 +212,12 @@
       w.busy = false;
       renderCompose();
       renderWallets();
+      if (window.Batch && window.Batch.refresh) window.Batch.refresh();
     } catch (e) {
       w.busy = false;
       w.err = e.message;
       renderWallets();
+      if (window.Batch && window.Batch.refresh) window.Batch.refresh();
     }
   }
 
@@ -190,12 +241,14 @@
     const w = { address: addr, pk: key, label: String(label || '').trim(), balance: null, tokenBalance: null, nonce: null, busy: true };
     S.wallets.push(w);
     S.selected = addr;
+    saveWallets();
     $('pk').value = '';
     $('pkName').value = '';
     $('pkErr').textContent = '';
     renderWallets();
     renderCompose();
     renderFirstRun();
+    if (window.Batch && window.Batch.refresh) window.Batch.refresh();
     refreshWallet(w);
     return w;
   }
@@ -203,13 +256,18 @@
   function removeWallet(addr) {
     const i = S.wallets.findIndex((w) => w.address === addr);
     if (i < 0) return;
+    if (!window.confirm('移除这个钱包？未勾选“测试环境保留”的私钥将无法恢复。')) return;
     S.wallets.splice(i, 1);
     if (S.selected === addr) S.selected = S.wallets[0] ? S.wallets[0].address : '';
+    saveWallets();
     renderWallets();
     renderCompose();
+    if (window.Batch && window.Batch.refresh) window.Batch.refresh();
   }
 
   function renderWallets() {
+    const kb = $('keepKeys');
+    if (kb) kb.checked = !!S.keepKeys;
     const box = $('walletList');
     box.innerHTML = '';
     if (!S.wallets.length) {
@@ -244,11 +302,9 @@
       if (w.address === S.selected) row.style.outline = '2px solid rgba(18,185,129,.3)';
       row.addEventListener('click', () => {
         S.selected = w.address;
-        renderWallets();
-        renderCompose();
-        const back = walletReturn;
-        walletReturn = false;
-        if (back) openSheet('composeSheet'); else closeSheets();
+        saveWallets();
+        afterWalletChange();
+        closeSheet('walletSheet');
         toast('已选 ' + (w.label || C.shortAddr(w.address)));
       });
       box.appendChild(row);
@@ -377,13 +433,7 @@
 
   function openCompose() {
     ensureNotify();
-    if (!S.wallets.length) {
-      walletReturn = true;
-      openSheet('walletSheet');
-      toast('先添加付款钱包');
-      return;
-    }
-    if (!S.selected) S.selected = S.wallets[0].address;
+    if (!S.selected && S.wallets.length) S.selected = S.wallets[0].address;
     if (!S.targetMs) {
       S.targetMs = defaultTargetFor(selectedWallet());
       S.preset = '';
@@ -416,7 +466,7 @@
     } else {
       wi.textContent = '＋';
       b.textContent = '添加付款钱包';
-      sm.textContent = '私钥只存在本页内存';
+      sm.textContent = '默认只存内存 · 可勾选保留';
     }
     tx.appendChild(b); tx.appendChild(sm);
     pick.appendChild(wi); pick.appendChild(tx); pick.appendChild(wa);
@@ -427,8 +477,8 @@
       bh.textContent = '还没选付款钱包';
       bh.classList.remove('warn');
     } else if (w.tokenBalance == null) {
-      bh.textContent = '余额读取中…';
-      bh.classList.remove('warn');
+      bh.textContent = w.err ? '余额读取失败，可继续填写；签名前会再查一次' : '余额读取中…';
+      bh.classList.toggle('warn', !!w.err);
     } else {
       const avail = w.tokenBalance - reservedTok;
       bh.innerHTML = 'DAI <b>' + fmt6(w.tokenBalance) + '</b> · 可用 <b>' + fmt6(avail > 0n ? avail : 0n) + '</b> · 已预约 <b>' + fmt6(reservedTok) + '</b> · gas <b>' + fmt6(w.balance) + ' gasDAI</b>';
@@ -523,7 +573,7 @@
     $('amtErr').textContent = '';
     $('whenErr').textContent = '';
 
-    if (!w) { openSheet('walletSheet'); toast('先添加付款钱包'); return; }
+    if (!w) { renderWallets(); openSheet('walletSheet', true); toast('先添加付款钱包'); return; }
     if (!window.Chain.isAddress(to)) { $('toErr').textContent = '收款地址格式不对'; return; }
     let amountWei;
     try { amountWei = C.parseAmount(amtText); }
@@ -1073,9 +1123,9 @@
   }
 
   function renderFirstRun() {
-    const has = S.wallets.length > 0;
-    $('cta').innerHTML = has ? '＋ 新建定时转账' : '＋ 先导入钱包私钥';
-    $('capNew').innerHTML = has ? '＋ 新建 <b>定时转账</b>' : '＋ 导入 <b>钱包</b>';
+    // 三个入口各自独立：钱包只负责导入/管理，两个转账入口不因缺钱包而改名
+    $('cta').innerHTML = '＋ 新建定时转账';
+    $('capNew').innerHTML = '＋ 新建 <b>定时转账</b>';
   }
 
   /* ═════════ 计划详情 ═════════ */
@@ -1297,6 +1347,7 @@
       $('relaySave').textContent = S.relayOn ? '保存并测试' : '保存配置（中继仍关闭）';
       renderRelay();
       renderCompose();
+      if (window.Batch && window.Batch.refresh) window.Batch.refresh();
       if (S.relayOn) {
         toast(window.Relay.cfg().key ? '已启用中继，正在验证…' : '已启用中继 · 还需要填 key');
         if (window.Relay.cfg().key && !S.demo) {
@@ -1318,33 +1369,43 @@
     $('resS').addEventListener('click', () => { if (S.resTx) window.open(S.resTx, '_blank', 'noopener'); });
 
     document.querySelectorAll('[data-close]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const el = $(b.dataset.close);
-        if (el) { el.classList.remove('on'); el.hidden = true; }
-      });
+      b.addEventListener('click', () => closeSheet(b.dataset.close));
     });
     document.querySelectorAll('.sheet').forEach((s) => {
       s.addEventListener('click', (e) => {
-        if (e.target === s) { s.classList.remove('on'); s.hidden = true; }
+        if (e.target === s) closeSheet(s.id);
       });
     });
 
     $('walletPick').addEventListener('click', () => {
-      walletReturn = true;
       renderWallets();
-      openSheet('walletSheet');
+      openSheet('walletSheet', true);
       setTimeout(() => $('pk').focus(), 260);
     });
+    $('walletBtn').addEventListener('click', () => { renderWallets(); openSheet('walletSheet', false); });
     $('addKey').addEventListener('click', () => {
       try {
         addWallet($('pk').value, $('pkName').value);
-        const back = walletReturn;
-        walletReturn = false;
-        if (back) openCompose(); else closeSheets();
+        closeSheet('walletSheet');
         toast('钱包已添加');
       } catch (e) { $('pkErr').textContent = e.message; }
     });
     $('pk').addEventListener('input', () => { $('pkErr').textContent = ''; });
+    $('keepKeys').addEventListener('change', (e) => {
+      S.keepKeys = !!e.target.checked;
+      if (S.keepKeys) {
+        saveWallets();
+        toast(S.wallets.length ? '已开启测试环境：私钥会保留到刷新后' : '已开启：下次导入的钱包会在刷新后保留');
+      } else {
+        try { window.localStorage.removeItem(WALLET_KEY); } catch (err) { /* ignore */ }
+        toast('已关闭：私钥只留在内存，刷新即清空');
+      }
+    });
+    $('clearWallets').addEventListener('click', () => {
+      if (!S.wallets.length) { toast('本机没有保存的钱包'); return; }
+      if (!window.confirm('清空本机保存的私钥？清空后需要重新粘贴私钥。')) return;
+      clearWallets();
+    });
 
     $('pasteTo').addEventListener('click', async () => {
       try {
@@ -1394,10 +1455,9 @@
     planById: planById,
     openPlan: openPlanSheet,
     openRelay: openRelaySheet,
-    openWallets: function () {
-      walletReturn = true;
+    openWallets: function (stack) {
       renderWallets();
-      openSheet('walletSheet');
+      openSheet('walletSheet', !!stack);
     },
   };
 
@@ -1411,7 +1471,7 @@
       persist();
     }
     if (S.demo) seedDemo();
-    else reconcileLocal();
+    else { loadWallets(); reconcileLocal(); }
     if (window.Batch) window.Batch.init(window.__APP);
 
     buildWheel();
@@ -1424,6 +1484,7 @@
       } catch (e) { swReg = null; }
       renderAll();
       refreshChain();
+      S.wallets.forEach((w) => { refreshWallet(w); });
       if (S.relayOn && window.Relay.cfg().key) {
         window.Relay.verify().then(() => {
           S.relay = { ok: true, busy: false, err: '' };

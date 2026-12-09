@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261209e">
+<link rel="stylesheet" href="style.css?v=20261209h">
 </head>
 <body>
 
@@ -44,7 +44,10 @@
           <div class="gline" id="glineTxt">链上时间校正中…</div>
         </div>
       </div>
-      <button class="capbtn" id="capNew" type="button">＋ 新建 <b>定时转账</b></button>
+      <div class="caprow">
+        <button class="capbtn" id="capNew" type="button">＋ 新建 <b>定时转账</b></button>
+        <button class="capw" id="walletBtn" type="button">◈ 钱包</button>
+      </div>
     </section>
 
     <!-- 批量批次 -->
@@ -56,12 +59,12 @@
       <div id="planList"></div>
     </section>
 
-    <p class="note">提前签名后，中继会在到点那一刻广播；你随时回来就能看到结果。<br>私钥只在本页内存里参与签名，不上传、不落盘。</p>
+    <p class="note">提前签名后，中继会在到点那一刻广播；你随时回来就能看到结果。<br>私钥默认只在本页内存参与签名，不上传；勾选测试环境才会临时存到本机浏览器。</p>
   </main>
 
   <footer class="dock">
     <button class="cta" id="cta" type="button">＋ 新建定时转账</button>
-    <button class="dlite" id="batchLink" type="button">批量转账 · 20–50 笔 · 一次签名</button>
+    <button class="dlite" id="batchLink" type="button">批量转账 · 最多 50 笔 · 一次签名</button>
     <button class="cancel" id="relayLink" type="button">中继未连接 · 点此设置</button>
   </footer>
 </div>
@@ -78,7 +81,7 @@
       <label class="sl">付款钱包</label>
       <button class="walletpick empty" id="walletPick" type="button">
         <span class="wi">＋</span>
-        <span class="wtx"><b>添加付款钱包</b><small>私钥只存在本页内存</small></span>
+        <span class="wtx"><b>添加付款钱包</b><small>默认只存内存 · 可勾选保留</small></span>
         <span class="wa">›</span>
       </button>
       <div class="balhint" id="balHint"></div>
@@ -152,14 +155,16 @@
     <div id="walletList" class="wlist"></div>
     <div class="sfield">
       <label class="sl" for="pk">添加私钥</label>
-      <textarea id="pk" placeholder="0x…（只在本页内存使用）" spellcheck="false" autocomplete="off"></textarea>
+      <textarea id="pk" placeholder="0x…（默认只在本页内存使用）" spellcheck="false" autocomplete="off"></textarea>
       <div class="keyrow">
         <input class="keyin" id="pkName" placeholder="备注名（可选）" autocomplete="off">
         <button class="ghostbtn" id="addKey" type="button">添加</button>
       </div>
       <div class="err" id="pkErr"></div>
     </div>
-    <p class="fine">私钥只存在本页内存，刷新即清空。请确认你所在的环境干净。</p>
+    <label class="keepl"><input type="checkbox" id="keepKeys"> 测试环境：刷新页面后保留私钥</label>
+    <p class="fine">默认只在内存，刷新即清空。勾选后会写入本机浏览器（共用设备请取消勾选）。</p>
+    <button class="ghostbtn danger" id="clearWallets" type="button" style="width:100%;margin-top:8px">清空本机私钥</button>
   </div>
 </div>
 
@@ -214,11 +219,11 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="vendor/ethers.umd.min.js"></script>
-<script src="js/core.js?v=20261209e"></script>
-<script src="js/chain.js?v=20261209e"></script>
-<script src="js/relay.js?v=20261209e"></script>
-<script src="js/store.js?v=20261209e"></script>
-<script src="js/batch.js?v=20261209e"></script>
-<script src="js/app.js?v=20261209e"></script>
+<script src="js/core.js?v=20261209h"></script>
+<script src="js/chain.js?v=20261209h"></script>
+<script src="js/relay.js?v=20261209h"></script>
+<script src="js/store.js?v=20261209h"></script>
+<script src="js/batch.js?v=20261209h"></script>
+<script src="js/app.js?v=20261209h"></script>
 </body>
 </html>

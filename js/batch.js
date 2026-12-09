@@ -45,6 +45,7 @@
 
   function close() {
     if (B && B.signing) { A.toast('正在签名，稍等一下'); return; }
+    if (B && (B.step > 1 || B.rows.length) && !window.confirm('退出会丢弃这次的名单，确定？')) return;
     $('bPage').hidden = true;
     document.body.classList.remove('has-batch');
   }
@@ -331,7 +332,7 @@
     wb.innerHTML = w
       ? '<span class="bwi">◈</span><span class="bwt"><b>' + (w.label || C.shortAddr(w.address)) + '</b><small>' +
         C.shortAddr(w.address) + ' · ' + (w.tokenBalance != null ? A.fmt6(w.tokenBalance) : '—') + ' DAI</small></span><em>更换 ›</em>'
-      : '<span class="bwi">＋</span><span class="bwt"><b>添加付款钱包</b><small>私钥只存在本页内存</small></span><em>›</em>';
+      : '<span class="bwi">＋</span><span class="bwt"><b>添加付款钱包</b><small>默认只存内存 · 可勾选保留</small></span><em>›</em>';
 
     $('b3Count').textContent = n + ' 笔 · ' + (B.win ? B.win + ' 秒内随机发完' : '同时发出');
     const list = $('b3Rows');
@@ -403,21 +404,26 @@
     if (B.step === 1) {
       if (n > MAX) { btn.disabled = true; btn.textContent = '最多 ' + MAX + ' 笔，先删到 50 笔以内'; }
       else if (n === 0) { btn.disabled = true; btn.textContent = '先粘贴收款名单'; }
-      else if (B.stats.bad > 0 && !B.ignoreBad) btn.textContent = '忽略 ' + B.stats.bad + ' 行错误 · 继续';
+      else if (B.stats.bad > 0 && !B.ignoreBad) btn.textContent = '跳过 ' + B.stats.bad + ' 行错误 · 继续';
       else btn.textContent = '下一步 · 设定节奏';
     } else if (B.step === 2) {
       const last = Math.round(B.startTs) + (n ? batchOffsets(n)[n - 1] : 0);
       const err = C.validateTarget(last, A.wallNow());
-      btn.disabled = !!err;
-      btn.textContent = err ? err : '下一步 · 确认并签名';
+      const w = A.selectedWallet();
+      const ord = w ? C.laterThanActive(A.S.plans, w.address, Math.round(B.startTs)) : { ok: true };
+      btn.disabled = !!err || !ord.ok;
+      btn.textContent = err ? err : (!ord.ok ? '该钱包已有 ' + C.fmtWhen(ord.lastTarget) + ' 的预约，起始要更晚' : '下一步 · 确认并签名');
       $('bFine').textContent = '中继按 nonce 顺序逐笔发；某一笔卡住会重试，后面的等它';
     } else {
       const relayOk = !!(window.Relay.enabled() && window.Relay.cfg().key);
+      const hasWallet = !!A.selectedWallet();
       btn.disabled = false;
-      btn.textContent = relayOk ? '一次签名 · 交给中继' : '先启用中继并填 key';
-      $('bFine').textContent = relayOk
-        ? '签名后即可关页面；每笔都是独立中继任务，互不阻塞'
-        : '批量必须走中继：点上面按钮，启用中继并粘贴 key';
+      btn.textContent = !hasWallet ? '先添加付款钱包' : (relayOk ? '一次签名 · 交给中继' : '先启用中继并填 key');
+      $('bFine').textContent = !hasWallet
+        ? '付款钱包是批量转账的签名账户，点上方钱包行添加'
+        : (relayOk
+          ? '签名后即可关页面；每笔都是独立中继任务，互不阻塞'
+          : '批量必须走中继：点上面按钮，启用中继并粘贴 key');
     }
     if (B.step === 1) $('bFine').textContent = '自动校验 EIP-55、去重、识别自己地址；支持从 Excel 直接粘贴';
     if (B.step === 2) $('bFine').textContent = '中继按 nonce 顺序逐笔发；某一笔卡住会重试，后面的等它';
@@ -430,7 +436,7 @@
     const rows = validRows();
     const n = rows.length;
     const w = A.selectedWallet();
-    if (!w || !w.pk) { A.toast('先添加付款钱包'); A.openWallets(); return; }
+    if (!w || !w.pk) { A.toast('先添加付款钱包（点上方钱包行）'); return; }
     if (!window.Relay.enabled() || !window.Relay.cfg().key) {
       A.toast('批量转账需要中继，先启用中继并填 key');
       A.openRelay();
@@ -517,6 +523,7 @@
       const ok = plans.filter((p) => !p.error).length;
       const bad = plans.length - ok;
       A.renderAll();
+      B.rows = []; B.text = ''; B.step = 1;
       close();
       if (bad === 0) {
         A.resShow('ok', '批量已交给中继', n + ' 笔 · 首笔 ' + C.fmtWhen(start) + ' · ' + (B.win ? B.win + ' 秒内随机发完' : '同一秒全部交给中继'), { stay: true });
@@ -666,11 +673,13 @@
     $('bsCancel').disabled = !left;
     $('bSheet').hidden = false;
     $('bSheet').classList.add('on');
+    document.body.classList.add('has-sheet');
   }
 
   async function cancelLeft(id) {
     const g = C.groupBatches(A.S.plans).find((x) => x.id === id);
     if (!g) return;
+    if (!window.confirm('取消这个批次里还没发出的笔？已经发出的不受影响。')) return;
     const left = g.plans.filter((p) => !C.isTerminal(p.status) && p.status !== 'error' && p.itemStatus !== 'success');
     if (!left.length) { A.toast('没有可取消的'); return; }
     if (A.S.demo) {
@@ -867,6 +876,7 @@
     });
     $('bReuse').addEventListener('click', reuse);
     $('bView').addEventListener('click', () => {
+      if (!B.rows.length) { A.toast('还没有粘贴名单'); return; }
       const rows = B.rows.map((r) => '<div class="bsrow"><i class="bpd ' +
         (r.status === 'ok' ? 'ok' : r.status === 'bad' ? 'bad' : 'warn') + '"></i><b>' + r.line + '</b><span class="bsa">' +
         C.shortAddr(r.addr) + '</span><span class="bsm">' + (rowAmountWei(r) ? A.fmt6(rowAmountWei(r)) : '—') +
@@ -876,6 +886,7 @@
       $('bsList').innerHTML = rows.join('');
       $('bsCancel').hidden = true;
       $('bSheet').hidden = false; $('bSheet').classList.add('on');
+      document.body.classList.add('has-sheet');
     });
 
     $('bWinChips').addEventListener('click', (e) => {
@@ -895,13 +906,15 @@
       } else {
         B.startTs = Math.ceil(A.wallNow() + Number(b.dataset.k));
       }
+      const w = A.selectedWallet();
+      if (w) {
+        const o = C.laterThanActive(A.S.plans, w.address, Math.round(B.startTs));
+        if (!o.ok) { B.startTs = Math.ceil(o.lastTarget) + 1; A.toast('该钱包还有更晚的预约，起始已自动顺延'); }
+      }
       renderP2(); renderCta();
     });
 
-    $('b3Wallet').addEventListener('click', () => {
-      if (!A.selectedWallet()) A.openWallets();
-      else A.openWallets();
-    });
+    $('b3Wallet').addEventListener('click', () => A.openWallets(true));
 
     $('bCta').addEventListener('click', () => {
       if (B.signing) return;
@@ -918,6 +931,7 @@
       } else if (B.step === 2) {
         B.step = 3; render();
       } else {
+        if (!A.selectedWallet()) { A.openWallets(true); return; }
         if (!(window.Relay.enabled() && window.Relay.cfg().key)) {
           A.toast('批量必须走中继：先启用并填写 key');
           A.openRelay();
@@ -972,7 +986,7 @@
   }
 
   window.Batch = {
-    init, open, close, renderHome, tick, seedDemo, submit,
+    init, open, close, renderHome, refresh: render, tick, seedDemo, submit,
     _state: () => B,
   };
 })();
