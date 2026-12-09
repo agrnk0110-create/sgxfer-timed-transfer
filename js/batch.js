@@ -789,6 +789,7 @@
               '<div><span>全程</span><b id="bSpan">—</b></div>',
             '</div>',
             '<div class="bchips" id="bStartChips">',
+              '<button type="button" data-k="15">15 秒后</button>',
               '<button type="button" data-k="30">30 秒后</button>',
               '<button type="button" data-k="60">1 分钟后</button>',
               '<button type="button" data-k="300">5 分钟后</button>',

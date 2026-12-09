@@ -833,8 +833,8 @@ body.has-batch{overflow:hidden}
 .bchips button{height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:#fff;
   font:600 10.5px/1 inherit;color:#5b6275;cursor:pointer}
 .bchips button.on{border-color:#6fd3a8;background:#eaf8f1;color:#0b8459;font-weight:700}
-#bStartChips{gap:5px}
-#bStartChips button{padding:0 8px;font-size:10.5px}
+#bStartChips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#bStartChips button{font-size:10.5px}
 
 .bruler{display:flex;align-items:flex-end;justify-content:space-between;gap:2px;height:38px;padding:0 1px;margin:2px 0 8px;
   border-bottom:1px solid #eef1f0}

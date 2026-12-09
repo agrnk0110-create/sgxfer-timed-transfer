@@ -44,8 +44,8 @@ t('链目标时间 = 链上 now + 本地剩余', () => {
 
 t('目标时间校验：太近/太远/非整数', () => {
   const now = 1000000;
-  assert.ok(C.validateTarget(now + 29, now));           // 太近（<30 秒）
-  assert.strictEqual(C.validateTarget(now + 30, now), null); // 30 秒是允许的最快值
+  assert.ok(C.validateTarget(now + 14, now));           // 太近（<15 秒）
+  assert.strictEqual(C.validateTarget(now + 15, now), null); // 15 秒是允许的最快值
   assert.strictEqual(C.validateTarget(now + 3600, now), null);
   assert.ok(C.validateTarget(now + 31 * 86400, now));    // 太远
   assert.ok(C.validateTarget(now + 3600.5, now));
