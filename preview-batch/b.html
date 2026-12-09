@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>方案 B · 三步编排</title>
+<style>
+:root{
+  --ink:#0d1220;--mut:#6b6f85;--line:#e8e6f1;--card:#fff;--green:#0b8459;--green2:#12b981;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(120% 58% at 6% -8%,#dcf8ec 0%,rgba(220,248,236,0) 60%),
+    radial-gradient(110% 52% at 100% 2%,#e9e4ff 0%,rgba(233,228,255,0) 62%),
+    #f1faf6;
+  -webkit-font-smoothing:antialiased;
+}
+.phone{width:390px;height:844px;overflow:hidden;padding:0 18px;display:flex;flex-direction:column}
+.nav{display:flex;align-items:center;gap:10px;padding:14px 0 0;flex:none}
+.back{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:#3c4157;padding-bottom:2px}
+.nav b{font-size:15.5px;letter-spacing:-.2px}
+.nav .stepno{margin-left:auto;font:700 11px/1 var(--mono);color:#8b90a3;letter-spacing:.5px}
+
+.steps{display:flex;align-items:flex-start;padding:14px 2px 2px;flex:none}
+.st{display:flex;flex-direction:column;align-items:center;gap:5px;width:56px}
+.st i{width:23px;height:23px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font:700 11px/1 var(--mono);font-style:normal;background:#e9e7f1;color:#9a9eb2}
+.st span{font-size:10px;color:#9a9eb2;font-weight:600}
+.st.done i{background:#0b8459;color:#fff}
+.st.done span{color:#0b8459}
+.st.on i{background:#fff;color:#0b6b4f;box-shadow:inset 0 0 0 2px #12b981}
+.st.on span{color:var(--ink)}
+.stln{flex:1;height:2px;background:#e9e7f1;margin-top:11px;border-radius:2px}
+.stln.done{background:#8fdcc0}
+
+.hero{background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px 16px;
+  display:flex;align-items:center;gap:12px;margin:14px 0 10px;flex:none;
+  box-shadow:0 16px 36px -30px rgba(20,60,40,.5)}
+.hleft{display:flex;flex-direction:column;gap:3px}
+.hcap{font-size:10px;color:#9a9eb2;letter-spacing:.4px}
+.hnum{font:800 46px/1 var(--mono);letter-spacing:-2px;color:#0b3d2b;display:flex;align-items:baseline;gap:3px}
+.hnum i{font-style:normal;font-size:13px;font-weight:700;letter-spacing:0;color:#5c8f78}
+.hright{margin-left:auto;display:flex;flex-direction:column;gap:6px;min-width:132px}
+.hright div{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.hright span{font-size:10px;color:#9a9eb2}
+.hright b{font:700 11.5px/1 var(--mono);letter-spacing:-.2px;color:#2c3345}
+.hright div:last-child b{color:#0b8459}
+
+.tlcard{background:#fff;border:1px solid var(--line);border-radius:20px;padding:13px 15px 12px;
+  margin-bottom:11px;flex:none;box-shadow:0 16px 36px -32px rgba(20,60,40,.5)}
+.tl-head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.tl-head b{font-size:11.5px;font-weight:700}
+.tl-head span{margin-left:auto;font-size:10px;color:#9a9eb2}
+.rail{position:relative;height:26px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 1px}
+.rail i{display:block;width:2px;height:9px;border-radius:2px;background:#d9eee5;font-style:normal}
+.rail i.p{background:#12b981;height:16px}
+.rail i.p2{background:#0b8459;height:22px}
+.rail::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:#edf2ef}
+.tl-time{display:flex;justify-content:space-between;margin-top:6px;font:600 9.5px/1 var(--mono);color:#9a9eb2}
+.slider{position:relative;height:26px;margin-top:9px;display:flex;align-items:center}
+.slider .tr{position:absolute;left:0;right:0;height:4px;border-radius:99px;background:#e9eeeb}
+.slider .fl{position:absolute;left:0;width:41%;height:4px;border-radius:99px;
+  background:linear-gradient(90deg,#12b981,#0b8459)}
+.slider .kn{position:absolute;left:41%;width:20px;height:20px;border-radius:50%;background:#fff;
+  border:2px solid #0b8459;box-shadow:0 4px 10px rgba(11,132,89,.28);margin-left:-10px}
+.scale{display:flex;justify-content:space-between;font-size:9.5px;color:#a3a7b8;margin-top:2px}
+.scale b{color:#0b8459;font-weight:700}
+
+.presets{display:flex;gap:6px;margin-bottom:11px;flex:none}
+.presets button{flex:1;height:32px;border-radius:10px;border:1px solid var(--line);background:#fff;
+  font-family:inherit;font-size:11px;font-weight:600;color:#565b73}
+.presets button.on{border-color:#9ee6c9;background:#e9f9f1;color:#0b7a52;box-shadow:inset 0 0 0 1px #9ee6c9}
+
+.list{background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px 14px 6px;
+  flex:none;overflow:hidden;box-shadow:0 16px 36px -32px rgba(20,60,40,.45)}
+.lh{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}
+.lh b{font-size:11.5px;font-weight:700}
+.lh span{margin-left:auto;font-size:10px;color:#9a9eb2}
+.orow{display:flex;align-items:center;gap:8px;height:32px;border-top:1px solid #f3f4f7}
+.orow .n{font:600 9.5px/1 var(--mono);color:#a6aabb;width:26px;flex:none}
+.orow .ad{font:600 11px/1 var(--mono);color:#333a4d;letter-spacing:-.2px}
+.orow .am{margin-left:auto;font:700 11px/1 var(--mono);color:#2c3345}
+.orow .tm{font:600 9.5px/1 var(--mono);color:#0b8459;width:56px;text-align:right;flex:none}
+.orow i{width:6px;height:6px;border-radius:50%;background:#e4e2ee;flex:none}
+.orow i.f{background:#12b981}
+.omore{height:28px;display:flex;align-items:center;justify-content:center;font-size:9.5px;color:#9a9eb2;
+  border-top:1px solid #f3f4f7}
+
+.check{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 14px;margin-bottom:11px;flex:none}
+.chk{display:flex;align-items:center;gap:8px;height:29px;border-top:1px solid #f4f5f8}
+.chk:first-child{border:0}
+.chk i{width:15px;height:15px;border-radius:50%;background:#e5f7ef;color:#0b8459;font-size:8.5px;
+  font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.chk span{font-size:10px;color:#8b90a3}
+.chk b{margin-left:auto;font:700 10.5px/1 var(--mono);color:#3c4157;letter-spacing:-.2px}
+.cta{width:100%;margin-top:auto;border:0;border-radius:17px;background:linear-gradient(96deg,#1f7a4a,#166039);
+  color:#fff;font-family:inherit;padding:13px 14px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  box-shadow:0 18px 34px -18px rgba(16,80,50,.65);flex:none}
+.cta b{font-size:15.5px;font-weight:700;letter-spacing:.2px}
+.cta small{font-size:10.5px;opacity:.82;font-weight:400}
+.fine{text-align:center;font-size:10px;line-height:1.6;color:#9a9eb2;margin:9px 0 14px;flex:none}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="nav">
+    <span class="back">‹</span>
+    <b>新建批量转账</b>
+    <span class="stepno">2 / 3</span>
+  </div>
+
+  <div class="steps">
+    <div class="st done"><i>✓</i><span>名单</span></div>
+    <div class="stln done"></div>
+    <div class="st on"><i>2</i><span>节奏</span></div>
+    <div class="stln"></div>
+    <div class="st"><i>3</i><span>签名</span></div>
+  </div>
+
+  <section class="hero">
+    <div class="hleft"><span class="hcap">每笔间隔</span><div class="hnum">30<i>秒</i></div></div>
+    <div class="hright">
+      <div><span>起始</span><b>21:00:00</b></div>
+      <div><span>收尾</span><b>21:19:30</b></div>
+      <div><span>全程</span><b>19 分 30 秒</b></div>
+    </div>
+  </section>
+
+  <section class="tlcard">
+    <div class="tl-head"><b>发送密度</b><span>40 笔 · 间隔均匀</span></div>
+    <div class="rail" id="rail"></div>
+    <div class="tl-time"><span>21:00</span><span>21:19</span></div>
+    <div class="slider">
+      <div class="tr"></div><div class="fl"></div><div class="kn"></div>
+    </div>
+    <div class="scale"><span>5 秒</span><b>30 秒</b><span>5 分钟</span></div>
+  </section>
+
+  <div class="presets">
+    <button>5 秒</button><button>15 秒</button><button class="on">30 秒</button><button>1 分钟</button>
+  </div>
+
+  <section class="list">
+    <div class="lh"><b>发送顺序</b><span>前 5 笔预览</span></div>
+    <div class="orow"><i class="f"></i><span class="n">#12</span><span class="ad">0x9c2b…ab2c</span><span class="am">1.50</span><span class="tm">21:00:00</span></div>
+    <div class="orow"><i></i><span class="n">#13</span><span class="ad">0x4d1a…1b3c</span><span class="am">1.50</span><span class="tm">21:00:30</span></div>
+    <div class="orow"><i></i><span class="n">#14</span><span class="ad">0x7e3f…0e4f</span><span class="am">1.50</span><span class="tm">21:01:00</span></div>
+    <div class="orow"><i></i><span class="n">#15</span><span class="ad">0x2b6c…9c3e</span><span class="am">1.50</span><span class="tm">21:01:30</span></div>
+    <div class="orow"><i></i><span class="n">#16</span><span class="ad">0x8f1a…d6f8</span><span class="am">1.50</span><span class="tm">21:02:00</span></div>
+    <div class="omore">… 还有 35 笔</div>
+  </section>
+
+  <section class="check">
+    <div class="chk"><i>✓</i><span>本金够</span><b>60.00 / 142.80 DAI</b></div>
+    <div class="chk"><i>✓</i><span>手续费够</span><b>≈0.40 / 3.12 gasDAI</b></div>
+    <div class="chk"><i>✓</i><span>nonce 连续</span><b>#12 – #51</b></div>
+  </section>
+
+  <button class="cta"><b>下一步 · 确认并签名</b><small>40 笔只签一次 · 私钥不出本页</small></button>
+  <p class="fine">中继按 nonce 顺序逐笔发；某一笔卡住会重试，后面的等它</p>
+</div>
+
+<script>
+  const rail = document.getElementById('rail');
+  for (let i = 0; i < 40; i++) {
+    const el = document.createElement('i');
+    if (i === 0 || i === 39) el.className = 'p2';
+    rail.appendChild(el);
+  }
+</script>
+</body>
+</html>

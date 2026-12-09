@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>B · 名单-粘贴识别</title>
+<style>
+:root{--ink:#0d1220;--mut:#6b6f85;--line:#e8e6f1;--card:#fff;--green:#0b8459;--green2:#12b981;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;color:var(--ink);
+  background:radial-gradient(120% 58% at 6% -8%,#dcf8ec 0%,rgba(220,248,236,0) 60%),
+    radial-gradient(110% 52% at 100% 2%,#e9e4ff 0%,rgba(233,228,255,0) 62%),#f1faf6;
+  -webkit-font-smoothing:antialiased}
+.phone{width:390px;height:844px;overflow:hidden;padding:0 18px;display:flex;flex-direction:column}
+.nav{display:flex;align-items:center;gap:10px;padding:14px 0 0;flex:none}
+.back{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:#3c4157;padding-bottom:2px}
+.nav b{font-size:15.5px;letter-spacing:-.2px}
+.nav .stepno{margin-left:auto;font:700 11px/1 var(--mono);color:#8b90a3;letter-spacing:.5px}
+.steps{display:flex;align-items:flex-start;padding:14px 2px 2px;flex:none}
+.st{display:flex;flex-direction:column;align-items:center;gap:5px;width:56px}
+.st i{width:23px;height:23px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font:700 11px/1 var(--mono);font-style:normal;background:#e9e7f1;color:#9a9eb2}
+.st span{font-size:10px;color:#9a9eb2;font-weight:600}
+.st.on i{background:#fff;color:#0b6b4f;box-shadow:inset 0 0 0 2px #12b981}
+.st.on span{color:var(--ink)}
+.stln{flex:1;height:2px;background:#e9e7f1;margin-top:11px;border-radius:2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px 14px;
+  box-shadow:0 16px 36px -32px rgba(20,60,40,.45);flex:none}
+.chd{display:flex;align-items:baseline;gap:8px}
+.chd b{font-size:11.5px;font-weight:700}
+.chd span{margin-left:auto;font-size:10px;color:#9a9eb2}
+.chd a{margin-left:auto;font-size:10px;color:#6a4bd6;font-weight:600;text-decoration:none}
+.cta{width:100%;margin-top:auto;border:0;border-radius:17px;background:linear-gradient(96deg,#1f7a4a,#166039);
+  color:#fff;font-family:inherit;padding:12px 14px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  box-shadow:0 18px 34px -18px rgba(16,80,50,.65);flex:none}
+.cta b{font-size:15.5px;font-weight:700;letter-spacing:.2px}
+.cta small{font-size:10.5px;opacity:.82;font-weight:400}
+.fine{text-align:center;font-size:9.5px;line-height:1.6;color:#9a9eb2;margin:8px 0 14px;flex:none}
+
+.seg{display:flex;gap:4px;background:#f2f1f8;border-radius:11px;padding:3px;margin:9px 0 8px}
+.seg button{flex:1;height:28px;border:0;background:transparent;border-radius:8px;
+  font-family:inherit;font-size:10.5px;font-weight:600;color:#8a8fa3}
+.seg button.on{background:#fff;color:#0d1220;box-shadow:0 2px 6px rgba(20,20,50,.09)}
+.ptcard{margin-top:12px}
+.paste{background:#fafbfc;border:1px solid #eceaf3;border-radius:12px;padding:9px 10px;
+  font:500 9.5px/1.6 var(--mono);color:#4a5068;overflow:hidden;letter-spacing:-.2px}
+.paste .ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paste .dup{color:#b7791f;background:#fdf7ea}
+.paste .bad{color:#c0392b;background:#fdefed}
+.paste .more{display:block;border-top:1px dashed #e7e5ef;margin-top:5px;padding-top:5px;color:#a3a7b8}
+.paste .more b{font-weight:600;color:#7d8296}
+.entry{display:flex;gap:6px;margin-top:9px}
+.entry a{flex:1;height:31px;border:1px solid var(--line);border-radius:9px;background:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:9.8px;color:#565b73;
+  font-weight:600;text-decoration:none}
+.entry a i{font-style:normal;margin-right:4px;color:#6a4bd6}
+.rescard{margin-top:9px}
+.stats{display:flex;gap:6px;margin:9px 0 6px}
+.chip{flex:1;border-radius:10px;padding:7px 8px;background:#f6f7fa;display:flex;flex-direction:column;gap:3px}
+.chip b{font:800 16px/1 var(--mono)}
+.chip span{font-size:9px;color:#9a9eb2}
+.chip.ok{background:#eefaf4}.chip.ok b{color:#0b8459}
+.chip.warn{background:#fdf6e9}.chip.warn b{color:#b7791f}
+.chip.err{background:#fdefed}.chip.err b{color:#c0392b}
+.sec{display:flex;align-items:baseline;gap:8px;margin:8px 0 2px}
+.sec b{font-size:10.5px;font-weight:700}
+.sec span{margin-left:auto;font-size:9.5px;color:#9a9eb2}
+.prow{display:flex;align-items:center;gap:8px;height:31px;border-top:1px solid #f3f4f7}
+.prow .dot{width:6px;height:6px;border-radius:50%;background:#e4e2ee;flex:none}
+.prow .dot.d{background:#e0a63c}.prow .dot.e{background:#d05a4a}
+.prow .ad{font:600 10px/1 var(--mono);color:#333a4d;letter-spacing:-.2px}
+.prow .am{margin-left:auto;font:700 10px/1 var(--mono);color:#2c3345}
+.prow .rs{width:70px;text-align:right;font-size:9px;color:#b7791f}
+.prow .rs.e{color:#c0392b}
+.prow .act{width:18px;text-align:center;font-size:11px;color:#b9bcc9}
+.okline{display:flex;align-items:center;gap:6px;height:30px;border-top:1px solid #f3f4f7;font-size:9.5px;color:#7d8296}
+.okline i{width:14px;height:14px;border-radius:50%;background:#e5f7ef;color:#0b8459;font-size:8px;
+  font-style:normal;display:flex;align-items:center;justify-content:center}
+.okline a{margin-left:auto;color:#6a4bd6;font-weight:600;text-decoration:none}
+.warnbar{display:flex;align-items:center;gap:7px;background:#fffbf0;border:1px solid #f2e2bd;border-radius:11px;
+  padding:7px 10px;margin-top:9px;font-size:9.5px;color:#8a6a1f}
+.warnbar i{width:14px;height:14px;border-radius:50%;background:#f6dfa8;color:#8a6a1f;font-size:9px;
+  font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.warnbar a{margin-left:auto;color:#8a6a1f;font-weight:700;text-decoration:none}
+
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="nav"><span class="back">‹</span><b>新建批量转账</b><span class="stepno">1 / 3</span></div>
+  <div class="steps">
+    <div class="st on"><i>1</i><span>名单</span></div><div class="stln"></div>
+    <div class="st"><i>2</i><span>节奏</span></div><div class="stln"></div>
+    <div class="st"><i>3</i><span>签名</span></div>
+  </div>
+  <section class="card ptcard">
+    <div class="chd"><b>收款名单</b><a href="#">读剪贴板</a></div>
+    <div class="seg"><button class="on">地址 + 金额</button><button>只填地址</button></div>
+    <div class="paste">
+      <span class="ln">0x9c2b7d1e4f8a3b6c0d5e2f7a1b4c8d3e6f9a0b2c, 1.5</span>
+      <span class="ln dup">0x9c2b7d1e4f8a3b6c0d5e2f7a1b4c8d3e6f9a0b2c, 1.5</span>
+      <span class="ln">0x7e3f9a1b5c8d2e6f0a4b7c1d5e9f3a6b2c8d0e4f, 1.5</span>
+      <span class="ln bad">0xZZ1a8c3e7b2f9a5d0c6e1f8a3b7c2d9e4f6a1b3c, 1.5</span>
+      <span class="ln">0x2b6c8e0f4a7d1c5e9b3f6a2d8c4e0b7f1a5d9c3e, 1.5</span>
+      <span class="ln">0x8f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a, 1.5</span>
+      <span class="ln dup">0x8f1a3c5e7b9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a, 1.5</span>
+      <span class="more">+ 36 行已识别 · 共 43 行，超出部分折叠</span>
+    </div>
+    <div class="entry"><a href="#"><i>＋</i>从地址簿选人</a><a href="#"><i>↻</i>复用 9 月 2 日批次</a></div>
+  </section>
+
+  <section class="card rescard">
+    <div class="chd"><b>识别结果</b><span>43 行</span></div>
+    <div class="stats">
+      <div class="chip ok"><b>40</b><span>有效</span></div>
+      <div class="chip warn"><b>2</b><span>重复</span></div>
+      <div class="chip err"><b>1</b><span>格式错</span></div>
+    </div>
+    <div class="sec"><b>需要处理 3 行</b><span>其余 40 笔已就绪</span></div>
+    <div class="prow"><i class="dot d"></i><span class="ad">0x9c2b…a0b2c</span><span class="am">1.50</span><span class="rs">与第 1 行重复</span><span class="act">✕</span></div>
+    <div class="prow"><i class="dot e"></i><span class="ad">0xZZ1a…a1b3c</span><span class="am">1.50</span><span class="rs e">校验和不匹配</span><span class="act">✎</span></div>
+    <div class="prow"><i class="dot d"></i><span class="ad">0x8f1a…d6f8</span><span class="am">1.50</span><span class="rs">与第 6 行重复</span><span class="act">✕</span></div>
+    <div class="okline"><i>✓</i>40 笔格式正确 · 合计 60.00 DAI<a href="#">查看全部 43 行 ›</a></div>
+  </section>
+
+  <div class="warnbar"><i>!</i>1 行格式错误将被忽略，不影响其余 40 笔<a href="#">忽略并继续</a></div>
+  <button class="cta"><b>下一步 · 设定节奏</b><small>40 笔有效 · 合计 60.00 DAI</small></button>
+  <div class="fine">自动校验 EIP-55 校验和、去重、识别自己地址<br>支持从 Excel / 备忘录直接粘贴，逗号或制表符都行</div>
+</div>
+</body>
+</html>

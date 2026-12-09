@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>方案 C · 批次卡</title>
+<style>
+:root{
+  --ink:#0d1220;--mut:#6b6f85;--line:#e8e6f1;--card:#fff;--green:#0b8459;--green2:#12b981;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(120% 58% at 6% -8%,#dcf8ec 0%,rgba(220,248,236,0) 60%),
+    radial-gradient(110% 52% at 100% 2%,#e9e4ff 0%,rgba(233,228,255,0) 62%),
+    #f1faf6;
+  -webkit-font-smoothing:antialiased;
+}
+.phone{width:390px;height:844px;overflow:hidden;padding:0 18px;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:9px;padding:14px 0 13px;flex:none}
+.mk{width:26px;height:26px;border-radius:8px;background:linear-gradient(100deg,#1b2cff,#6a1df5 55%,#d10be8);
+  box-shadow:0 6px 16px rgba(90,40,230,.3);flex:none}
+.hbt{display:flex;flex-direction:column;gap:3px}
+.hb{font:600 13px/1 Inter,sans-serif;letter-spacing:.6px;color:#2a2f45}
+.hsub{font:12px/1.2 -apple-system,sans-serif;letter-spacing:.4px;color:#7c86a2}
+.sp{flex:1}
+.wb{flex:none;white-space:nowrap;padding:0 13px;min-height:36px;display:inline-flex;align-items:center;gap:6px;
+  border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:11.5px;color:#54487d}
+.dot{width:6px;height:6px;border-radius:50%;background:#12b981;box-shadow:0 0 0 3px rgba(18,185,129,.16)}
+
+.batch{background:#fff;border-radius:22px;padding:14px 15px 12px;
+  box-shadow:0 24px 50px -34px rgba(20,80,55,.55);border:1px solid rgba(20,60,45,.05);flex:none}
+.bt{display:flex;align-items:center;gap:7px}
+.tag{font:700 9.5px/1 var(--mono);letter-spacing:.08em;color:#0b7a52;background:#e3f6ee;
+  border-radius:6px;padding:4px 6px}
+.bt b{font-size:12.5px;letter-spacing:.1px}
+.bt .cnt{font-size:10.5px;color:#9a9eb2}
+.bt .more{margin-left:auto;width:30px;height:30px;border-radius:50%;border:0;background:#f4f5f8;
+  color:#7c8194;font-size:14px;letter-spacing:1px;line-height:1}
+.bbody{display:flex;align-items:center;gap:14px;margin:12px 0 10px}
+.ring{position:relative;width:88px;height:88px;flex:none}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring .rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.ring .rc b{font:800 25px/1 var(--mono);letter-spacing:-1.5px;color:#0b3d2b}
+.ring .rc small{font:600 9.5px/1 var(--mono);color:#8b90a3}
+.binfo{display:flex;flex-direction:column;gap:6px;min-width:0}
+.binfo .l1{font-size:12px;color:#565b73;display:flex;align-items:baseline;gap:5px}
+.binfo .l1 b{font:800 14px/1 var(--mono);letter-spacing:-.4px;color:#171c2b}
+.binfo .l2{font-size:10.5px;color:#8b90a3}
+.binfo .l3{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:#0b7a52;
+  background:#eefaf4;border-radius:8px;padding:5px 8px;align-self:flex-start}
+.binfo .l3 b{font:800 11px/1 var(--mono);color:#0b8459}
+
+.strip{display:flex;gap:2px;margin:11px 0 2px}
+.strip i{flex:1;height:5px;border-radius:2px;background:#e9eeeb}
+.strip i.f{background:#12b981}
+.strip i.c{background:#0b8459;box-shadow:0 0 0 2px rgba(18,185,129,.18)}
+.next{margin:9px 0 0;border-top:1px dashed #eef1f0;padding-top:6px}
+.next .nh{display:flex;align-items:baseline;margin-bottom:2px}
+.next .nh span{font-size:9.5px;font-weight:700;color:#7c8194}
+.next .nh em{margin-left:auto;font-style:normal;font-size:9px;color:#a3a7b8}
+.next .nr{display:flex;align-items:center;gap:8px;height:20px}
+.next .nr i{font-style:normal;font:600 9px/1 var(--mono);color:#a6aabb;width:26px}
+.next .nr b{font:600 9.5px/1 var(--mono);color:#5b6275;letter-spacing:-.2px}
+.next .nr time{margin-left:auto;font:600 9px/1 var(--mono);color:#0b8459}
+.stats{display:flex;border-top:1px solid #f2f3f6;padding-top:9px}
+.stats div{flex:1;display:flex;flex-direction:column;gap:2px;align-items:center;border-right:1px solid #f2f3f6}
+.stats div:last-child{border:0}
+.stats b{font:800 13px/1 var(--mono);letter-spacing:-.3px}
+.stats span{font-size:9px;color:#9a9eb2}
+.stats div:first-child b{color:#0b8459}
+
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts button{flex:1;height:36px;border-radius:11px;border:1px solid var(--line);background:#fff;
+  font-family:inherit;font-size:11.5px;font-weight:600;color:#54487d}
+.acts button.pri{background:#e9f9f1;border-color:#c9efdd;color:#0b7a52}
+
+.plans{background:#fff;border-radius:22px;padding:13px 15px 6px;margin-top:12px;
+  box-shadow:0 18px 40px -36px rgba(20,60,45,.5);flex:none}
+.ph{display:flex;align-items:baseline;margin-bottom:4px}
+.ph span{font-size:12.5px;font-weight:700}
+.ph em{margin-left:auto;font-style:normal;font-size:10px;color:#9a9eb2}
+.prow{display:flex;align-items:center;gap:10px;height:42px;border-top:1px solid #f4f5f8}
+.prow i{width:7px;height:7px;border-radius:50%;background:#e2b23c;flex:none}
+.prow i.g{background:#12b981}
+.prow i.b{background:#9a8cf0}
+.prow .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.prow .tx b{font:700 11.5px/1 var(--mono);color:#222839;letter-spacing:-.2px}
+.prow .tx span{font-size:9.5px;color:#9a9eb2}
+.prow .rt{margin-left:auto;text-align:right;display:flex;flex-direction:column;gap:2px}
+.prow .rt b{font:700 10.5px/1 var(--mono);color:#0b8459}
+.prow .rt span{font-size:9px;color:#9a9eb2}
+
+.arc{background:#fff;border-radius:22px;padding:12px 15px 4px;margin-top:12px;
+  box-shadow:0 18px 40px -36px rgba(20,60,45,.5);flex:none}
+.arow{display:flex;align-items:center;gap:10px;height:42px;border-top:1px solid #f4f5f8}
+.arow>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.arow b{font-size:11.5px;font-weight:700}
+.arow span{font-size:9.5px;color:#9a9eb2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow em{margin-left:auto;font-style:normal;font-size:10px;font-weight:700}
+.arow em.ok{color:#0b8459}
+.arow em.bad{color:#c0563f}
+.note{font-size:10px;line-height:1.6;color:#9a9eb2;text-align:center;margin:10px 0 0;flex:none}
+.dock{margin-top:auto;flex:none;padding-bottom:14px}
+.cta{width:100%;border:0;border-radius:17px;background:linear-gradient(96deg,#1f7a4a,#166039);color:#fff;
+  font-family:inherit;padding:13px 14px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  box-shadow:0 18px 34px -18px rgba(16,80,50,.65)}
+.cta b{font-size:15.5px;font-weight:700}
+.cta small{font-size:10.5px;opacity:.82}
+.ghost2{width:100%;border:0;background:none;font-family:inherit;font-size:11.5px;color:#7c8194;padding:10px 0 0}
+</style>
+</head>
+<body>
+<div class="phone">
+  <header>
+    <div class="mk"></div>
+    <div class="hbt"><div class="hb">定时转账</div><div class="hsub">ANUBIS · 提前签名 · 中继到点发</div></div>
+    <div class="sp"></div>
+    <div class="wb"><i class="dot"></i>中继 · 已连</div>
+  </header>
+
+  <section class="batch">
+    <div class="bt">
+      <span class="tag">批量</span><b>发放中</b><span class="cnt">40 笔</span>
+      <button class="more">⋯</button>
+    </div>
+    <div class="bbody">
+      <div class="ring">
+        <svg viewBox="0 0 88 88">
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#12b981"/><stop offset="1" stop-color="#0b8459"/>
+          </linearGradient></defs>
+          <circle cx="44" cy="44" r="37" fill="none" stroke="#e9f2ee" stroke-width="7"/>
+          <circle cx="44" cy="44" r="37" fill="none" stroke="url(#g)" stroke-width="7" stroke-linecap="round"
+            stroke-dasharray="69.7 232.5"/>
+        </svg>
+        <div class="rc"><b>12</b><small>/ 40</small></div>
+      </div>
+      <div class="binfo">
+        <div class="l1"><b>1.50 DAI</b><span>→ 名单发放</span></div>
+        <div class="l2">每 30 秒一笔 · 21:00 → 21:19</div>
+        <div class="l3">下一笔 <b>00:00:21</b> · nonce #24</div>
+      </div>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div class="next">
+      <div class="nh"><span>接下来 3 笔</span><em>21:12:00 起</em></div>
+      <div class="nr"><i>#24</i><b>0x9c2b…ab2c</b><time>21:12:00</time></div>
+      <div class="nr"><i>#25</i><b>0x4d1a…1b3c</b><time>21:12:30</time></div>
+      <div class="nr"><i>#26</i><b>0x7e3f…0e4f</b><time>21:13:00</time></div>
+    </div>
+    <div class="stats">
+      <div><b>12</b><span>已发出</span></div>
+      <div><b>1</b><span>发送中</span></div>
+      <div><b>27</b><span>待发</span></div>
+      <div><b>60.0</b><span>总额 DAI</span></div>
+    </div>
+    <div class="acts">
+      <button class="pri">查看 40 笔清单</button>
+      <button>暂停批次</button>
+    </div>
+  </section>
+
+  <section class="plans">
+    <div class="ph"><span>我的预约</span><em>另有 2 笔单笔</em></div>
+    <div class="prow"><i></i><div class="tx"><b>0.50 DAI → 0x9c2b…9b2c</b><span>今天 22:10 · nonce #63</span></div><div class="rt"><b>00:58:12</b><span>剩余</span></div></div>
+    <div class="prow"><i class="b"></i><div class="tx"><b>1.20 DAI → 0x4d1a…d0e4</b><span>明天 09:00 · 已签名</span></div><div class="rt"><b>待发</b><span>已交中继</span></div></div>
+  </section>
+
+  <section class="arc">
+    <div class="ph"><span>批次记录</span><em>全部 ›</em></div>
+    <div class="arow"><div><b>9 月 2 日 · 20 笔</b><span>0x9C2B…9b2c · 每 10 秒一笔</span></div><em class="ok">全部成功</em></div>
+    <div class="arow"><div><b>8 月 28 日 · 25 笔</b><span>0x9C2B…9b2c · 每 1 分钟一笔</span></div><em class="bad">1 笔失败</em></div>
+  </section>
+
+  <p class="note">批次签完只需回来看进度；暂停后剩余笔数保留，可续发。</p>
+
+  <div class="dock">
+    <button class="cta"><b>＋ 新建批量转账</b><small>20–50 笔 · 一次签名 · 设定间隔</small></button>
+    <button class="ghost2">单笔转账</button>
+  </div>
+</div>
+<script>
+  const strip = document.getElementById('strip');
+  for (let i = 0; i < 40; i++) {
+    const el = document.createElement('i');
+    if (i < 12) el.className = 'f';
+    else if (i === 12) el.className = 'c';
+    strip.appendChild(el);
+  }
+</script>
+</body>
+</html>

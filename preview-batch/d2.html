@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>B · 名单-逐行录入</title>
+<style>
+:root{--ink:#0d1220;--mut:#6b6f85;--line:#e8e6f1;--card:#fff;--green:#0b8459;--green2:#12b981;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;color:var(--ink);
+  background:radial-gradient(120% 58% at 6% -8%,#dcf8ec 0%,rgba(220,248,236,0) 60%),
+    radial-gradient(110% 52% at 100% 2%,#e9e4ff 0%,rgba(233,228,255,0) 62%),#f1faf6;
+  -webkit-font-smoothing:antialiased}
+.phone{width:390px;height:844px;overflow:hidden;padding:0 18px;display:flex;flex-direction:column}
+.nav{display:flex;align-items:center;gap:10px;padding:14px 0 0;flex:none}
+.back{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:#3c4157;padding-bottom:2px}
+.nav b{font-size:15.5px;letter-spacing:-.2px}
+.nav .stepno{margin-left:auto;font:700 11px/1 var(--mono);color:#8b90a3;letter-spacing:.5px}
+.steps{display:flex;align-items:flex-start;padding:14px 2px 2px;flex:none}
+.st{display:flex;flex-direction:column;align-items:center;gap:5px;width:56px}
+.st i{width:23px;height:23px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font:700 11px/1 var(--mono);font-style:normal;background:#e9e7f1;color:#9a9eb2}
+.st span{font-size:10px;color:#9a9eb2;font-weight:600}
+.st.on i{background:#fff;color:#0b6b4f;box-shadow:inset 0 0 0 2px #12b981}
+.st.on span{color:var(--ink)}
+.stln{flex:1;height:2px;background:#e9e7f1;margin-top:11px;border-radius:2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px 14px;
+  box-shadow:0 16px 36px -32px rgba(20,60,40,.45);flex:none}
+.chd{display:flex;align-items:baseline;gap:8px}
+.chd b{font-size:11.5px;font-weight:700}
+.chd span{margin-left:auto;font-size:10px;color:#9a9eb2}
+.chd a{margin-left:auto;font-size:10px;color:#6a4bd6;font-weight:600;text-decoration:none}
+.cta{width:100%;margin-top:auto;border:0;border-radius:17px;background:linear-gradient(96deg,#1f7a4a,#166039);
+  color:#fff;font-family:inherit;padding:12px 14px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  box-shadow:0 18px 34px -18px rgba(16,80,50,.65);flex:none}
+.cta b{font-size:15.5px;font-weight:700;letter-spacing:.2px}
+.cta small{font-size:10.5px;opacity:.82;font-weight:400}
+.fine{text-align:center;font-size:9.5px;line-height:1.6;color:#9a9eb2;margin:8px 0 14px;flex:none}
+
+.rtcard{margin-top:12px;padding-bottom:9px}
+.seg{display:flex;gap:4px;background:#f2f1f8;border-radius:11px;padding:3px;margin:9px 0 3px}
+.seg button{flex:1;height:28px;border:0;background:transparent;border-radius:8px;
+  font-family:inherit;font-size:10.5px;font-weight:600;color:#8a8fa3}
+.seg button.on{background:#fff;color:#0d1220;box-shadow:0 2px 6px rgba(20,20,50,.09)}
+.rw{display:flex;align-items:flex-start;gap:6px;padding:6px 0 5px;border-top:1px solid #f3f4f7}
+.rw .idx{width:18px;flex:none;font:600 8.5px/28px var(--mono);color:#a6aabb}
+.rw .boxx{flex:1;min-width:0}
+.rw .fline{display:flex;align-items:center;gap:6px}
+.rw .ad{flex:1;min-width:0;font:600 10.2px/28px var(--mono);color:#2c3345;letter-spacing:-.2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw .amt{width:52px;height:28px;flex:none;border:1px solid #e5e3ee;border-radius:8px;background:#fff;
+  text-align:right;padding:0 7px;font:700 9.6px/1 var(--mono);color:#2c3345;font-family:inherit}
+.rw .ic{width:14px;flex:none;text-align:center;font-size:10px;color:#0b8459}
+.rw .del{width:16px;flex:none;text-align:center;font-size:12px;color:#b9bcc9}
+.rw.err .ad,.rw.err .amt{border-color:#eab0a8;background:#fff8f7}
+.rw.warn .ad,.rw.warn .amt{border-color:#ecd39a;background:#fffdf6}
+.rw.err .ad,.rw.warn .ad{border:1px solid transparent;border-radius:7px;padding:0 6px}
+.rw .msg{font-size:8.5px;line-height:1.4;color:#c0392b;padding:2px 0 0 3px}
+.rw.warn .msg{color:#b7791f}
+.addrow{height:32px;border:1px dashed #d9d6e6;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-size:10.5px;color:#6a4bd6;font-weight:600;margin-top:8px;background:#fcfbff}
+.addrow i{font-style:normal;margin-right:4px}
+.sum{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:14px;
+  padding:9px 13px;margin-top:10px;font-size:9.5px;color:#7d8296}
+.sum b{font:700 12px/1 var(--mono);color:#0b3d2b}
+.sum .r{margin-left:auto;text-align:right;line-height:1.45}
+.sum .r span{display:block;font-size:9px;color:#9a9eb2}
+
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="nav"><span class="back">‹</span><b>新建批量转账</b><span class="stepno">1 / 3</span></div>
+  <div class="steps">
+    <div class="st on"><i>1</i><span>名单</span></div><div class="stln"></div>
+    <div class="st"><i>2</i><span>节奏</span></div><div class="stln"></div>
+    <div class="st"><i>3</i><span>签名</span></div>
+  </div>
+  <section class="card rtcard">
+    <div class="chd"><b>收款名单</b><span>8 / 50</span><a href="#">批量粘贴</a></div>
+    <div class="seg"><button class="on">每笔金额</button><button>统一金额</button></div>
+    <div class="rw"><span class="idx">01</span><div class="boxx"><div class="fline"><span class="ad">0x9c2b…a0b2c</span><input class="amt" value="1.5"><span class="ic">✓</span><span class="del">✕</span></div></div></div>
+    <div class="rw"><span class="idx">02</span><div class="boxx"><div class="fline"><span class="ad">0x4d1a…a1b3c</span><input class="amt" value="1.5"><span class="ic">✓</span><span class="del">✕</span></div></div></div>
+    <div class="rw err"><span class="idx">03</span><div class="boxx"><div class="fline"><span class="ad">0x7e3f…80e4f</span><input class="amt" value="1.5"><span class="ic"></span><span class="del">✕</span></div><div class="msg">校验和不匹配，请检查大小写；改成全小写也能通过</div></div></div>
+    <div class="rw warn"><span class="idx">04</span><div class="boxx"><div class="fline"><span class="ad">0x7e3f…80e4f</span><input class="amt" value="1.5"><span class="ic">!</span><span class="del">✕</span></div><div class="msg">与第 3 行地址重复，只发一笔就够</div></div></div>
+    <div class="rw"><span class="idx">05</span><div class="boxx"><div class="fline"><span class="ad">0x2b6c…9c3e</span><input class="amt" value="1.5"><span class="ic">✓</span><span class="del">✕</span></div></div></div>
+    <div class="rw"><span class="idx">06</span><div class="boxx"><div class="fline"><span class="ad">0x8f1a…d6f8</span><input class="amt" value="1.5"><span class="ic">✓</span><span class="del">✕</span></div></div></div>
+    <div class="rw"><span class="idx">07</span><div class="boxx"><div class="fline"><span class="ad">0x1a2b…9a0b</span><input class="amt" value="1.5"><span class="ic">✓</span><span class="del">✕</span></div></div></div>
+    <div class="rw"><span class="idx">08</span><div class="boxx"><div class="fline"><span class="ad">0x5c6d…3e2f</span><input class="amt" value="1.5"><span class="ic">✓</span><span class="del">✕</span></div></div></div>
+    <div class="addrow"><i>＋</i>添加一行</div>
+  </section>
+  <div class="sum"><div><b>6</b> 笔有效 · 合计 <b>9.00</b> DAI</div><div class="r"><span>待处理 2 行</span><span style="color:#c0392b">1 个校验和错误</span></div></div>
+  <button class="cta"><b>下一步 · 设定节奏</b><small>先处理或删除 2 个问题行</small></button>
+  <div class="fine">粘贴时自动按行拆分；点地址可改，行尾从地址簿选人<br>超过 50 行会提示分批，避免一次签名卡太久</div>
+</div>
+</body>
+</html>
