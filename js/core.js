@@ -328,6 +328,7 @@
       g.from = g.plans[0].from;
       g.label = g.plans[0].batchLabel || '';
       g.gap = Number(g.plans[0].batchGap || 0);
+      g.win = Number(g.plans[0].batchWin || 0);
       g.createdAt = Number(g.plans[0].created || 0);
       g.amountWei = g.plans[0].amountWei;
       g.sameAmount = g.plans.every((p) => p.amountWei === g.plans[0].amountWei);

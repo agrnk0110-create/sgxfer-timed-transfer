@@ -1,7 +1,7 @@
 /* 批量转账：B 三步（名单 → 节奏 → 签名）+ 方案 1 粘贴识别 + 首页批次卡
  *
- * 一次本地签名 N 笔（20–50），按固定间隔把 N 个中继任务交出去；
- * 每笔是独立任务、各自 targetTs，所以中继侧不需要改接口。
+ * 一次本地签名 N 笔（20–50），把 N 笔压进一个几秒的随机窗口交给中继；
+ * 每笔仍是独立任务、各自 targetTs，中继侧不需要改接口。
  */
 (function () {
   'use strict';
@@ -35,7 +35,7 @@
     const w = A.selectedWallet();
     B = {
       step: 1, mode: 'pair', text: '', rows: [], stats: { total: 0, ok: 0, dup: 0, bad: 0 },
-      uni: '1.5', gap: 30, startTs: defaultStart(), signing: false, prog: null, ignoreBad: false,
+      uni: '1.5', win: 3, seed: (Math.random() * 1e9) | 0, startTs: defaultStart(), signing: false, prog: null, ignoreBad: false,
     };
     $('bPage').hidden = false;
     document.body.classList.add('has-batch');
@@ -51,10 +51,10 @@
 
   function defaultStart() {
     const w = A.selectedWallet();
-    let t = Math.ceil(A.wallNow() + 600);
+    let t = Math.ceil(A.wallNow() + 60);
     if (w) {
       const o = C.laterThanActive(A.S.plans, w.address, 0);
-      if (o.lastTarget) t = Math.max(t, Number(o.lastTarget) + 60);
+      if (o.lastTarget) t = Math.max(t, Number(o.lastTarget) + 2);
     }
     return t;
   }
@@ -188,6 +188,12 @@
     $('bReuse').hidden = !last;
   }
 
+  function rhythmText(g) {
+    return g.gap
+      ? '每 ' + (g.gap >= 60 ? Math.round(g.gap / 60) + ' 分钟' : g.gap + ' 秒') + '一笔'
+      : '随机 ' + (g.win || 3) + ' 秒内发完';
+  }
+
   function hhmmss(ts) {
     const d = new Date(Number(ts) * 1000);
     return C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()) + ':' + C.pad2(d.getSeconds());
@@ -199,38 +205,65 @@
     return m + ' 分' + (s ? ' ' + s + ' 秒' : '');
   }
 
+  function mulberry32(a) {
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* 把 n 笔压进 win 秒：秒级时间戳上做随机落点，按 nonce 顺序递增 */
+  function batchOffsets(n) {
+    if (!B._offs || B._offN !== n || B._offW !== B.win) {
+      const rnd = mulberry32(B.seed || 1);
+      const arr = [];
+      for (let i = 0; i < n; i++) arr.push(Math.floor(rnd() * (B.win + 1)));
+      arr.sort((a, b) => a - b);
+      if (arr.length) arr[0] = 0;
+      B._offs = arr; B._offN = n; B._offW = B.win;
+    }
+    return B._offs;
+  }
+
   function renderP2() {
     const rows = validRows();
     const n = rows.length;
     let start = Math.round(B.startTs);
-    const last = start + Math.max(0, n - 1) * B.gap;
+    const offs = batchOffsets(n);
+    const last = start + (n ? offs[n - 1] : 0);
     const w = A.selectedWallet();
     const o = w ? C.laterThanActive(A.S.plans, w.address, start) : { ok: true, lastTarget: 0 };
     if (!o.ok) {
-      start = Math.round(Number(o.lastTarget) + B.gap);
+      start = Math.round(Number(o.lastTarget) + 1);
       B.startTs = start;
     }
-    const end = start + Math.max(0, n - 1) * B.gap;
+    const end = start + (n ? offs[n - 1] : 0);
 
-    $('bGapBig').textContent = B.gap;
+    $('bWinBig').textContent = B.win;
     $('bStart').textContent = hhmmss(start);
     $('bEnd').textContent = hhmmss(end);
     $('bSpan').textContent = spanText(Math.max(0, end - start));
-    $('bDensity').textContent = n + ' 笔 · 间隔均匀';
+    $('bDensity').textContent = n + ' 笔 · 密度随机';
 
-    // 密度尺：按笔数铺满，首尾加深
+    // 密度尺：按秒分桶，柱高 = 该秒笔数
     const ruler = $('bRuler');
     ruler.innerHTML = '';
-    const N = Math.max(2, n);
-    for (let i = 0; i < N; i++) {
+    const cols = 16;
+    const bucket = new Array(cols).fill(0);
+    offs.forEach((off) => {
+      const k = Math.min(cols - 1, Math.floor((off / (B.win + 1)) * cols));
+      bucket[k]++;
+    });
+    const peak = Math.max(1, ...bucket);
+    bucket.forEach((c) => {
       const i2 = document.createElement('i');
-      if (i === 0 || i === N - 1) i2.className = 'p2';
+      i2.style.height = (9 + Math.round((c / peak) * 26)) + 'px';
+      if (c === peak && c > 0) i2.className = 'p2';
       ruler.appendChild(i2);
-    }
-
-    const range = $('bGap');
-    if (document.activeElement !== range) range.value = String(B.gap);
-    $('bGapChips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.g) === B.gap));
+    });
+    $('bWinChips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.w) === B.win));
 
     const ww = A.selectedWallet();
     const nonce0 = ww ? C.nextNonce(Number(ww.nonce || 0), A.S.plans, ww.address) : 0;
@@ -244,7 +277,7 @@
       row.innerHTML = '<i class="bod ' + dot + '"></i><span class="bon">#' + (nonce0 + i) + '</span>' +
         '<span class="boa">' + C.shortAddr(r.addr) + '</span>' +
         '<span class="bom">' + A.fmt6(rowAmountWei(r)) + '</span>' +
-        '<span class="bot">' + hhmmss(start + i * B.gap) + '</span>';
+        '<span class="bot">' + hhmmss(start + offs[i]) + '</span>';
       order.appendChild(row);
     });
     $('bPre').textContent = '前 ' + Math.min(5, n) + ' 笔';
@@ -293,7 +326,7 @@
         C.shortAddr(w.address) + ' · ' + (w.tokenBalance != null ? A.fmt6(w.tokenBalance) : '—') + ' DAI</small></span><em>更换 ›</em>'
       : '<span class="bwi">＋</span><span class="bwt"><b>添加付款钱包</b><small>私钥只存在本页内存</small></span><em>›</em>';
 
-    $('b3Count').textContent = n + ' 笔 · 每 ' + spanText(B.gap) + ' 一笔';
+    $('b3Count').textContent = n + ' 笔 · ' + B.win + ' 秒内随机发完';
     const list = $('b3Rows');
     list.innerHTML = '';
     const cfg = [
@@ -335,7 +368,7 @@
       row.innerHTML = '<i class="bod' + (i === 0 ? ' ok' : '') + '"></i><span class="bon">#' + (nonce0 + i) + '</span>' +
         '<span class="boa">' + C.shortAddr(r.addr) + '</span>' +
         '<span class="bom">' + A.fmt6(rowAmountWei(r)) + '</span>' +
-        '<span class="bot">' + hhmmss(Math.round(B.startTs) + i * B.gap) + '</span>';
+        '<span class="bot">' + hhmmss(Math.round(B.startTs) + batchOffsets(n)[i]) + '</span>';
       ob.appendChild(row);
     });
     $('b3More').textContent = n > 3 ? '… 还有 ' + (n - 3) + ' 笔' : '';
@@ -366,7 +399,7 @@
       else if (B.stats.bad > 0 && !B.ignoreBad) btn.textContent = '忽略 ' + B.stats.bad + ' 行错误 · 继续';
       else btn.textContent = '下一步 · 设定节奏';
     } else if (B.step === 2) {
-      const last = Math.round(B.startTs) + Math.max(0, n - 1) * B.gap;
+      const last = Math.round(B.startTs) + (n ? batchOffsets(n)[n - 1] : 0);
       const err = C.validateTarget(last, A.wallNow());
       btn.disabled = !!err;
       btn.textContent = err ? err : '下一步 · 确认并签名';
@@ -397,8 +430,8 @@
       return;
     }
     const start = Math.round(B.startTs);
-    const gap = B.gap;
-    const last = start + (n - 1) * gap;
+    const offs = batchOffsets(n);
+    const last = start + offs[n - 1];
     const err = C.validateTarget(last, A.wallNow());
     if (err) { A.toast(err); return; }
 
@@ -438,9 +471,9 @@
           id: window.PlanStore.newId(), created: Date.now(), from: signed.from, to: r.addr,
           amountWei: rowAmountWei(r), token: 'DAI', tokenAddr: window.Chain.DAI,
           nonce: base + i, gasLimit: TOKEN_GAS, gasPriceWei: price,
-          targetTs: start + i * gap, via: 'relay', status: 'submitting', itemStatus: 'pending',
+          targetTs: start + offs[i], via: 'relay', status: 'submitting', itemStatus: 'pending',
           taskId: '', notified: false, raw: signed.raw, rawHash: signed.hash,
-          batchId: batchId, batchIdx: i, batchCount: n, batchGap: gap, batchStart: start,
+          batchId: batchId, batchIdx: i, batchCount: n, batchGap: 0, batchWin: B.win, batchStart: start,
         };
         plans.push(plan);
         A.S.plans.push(plan);
@@ -479,7 +512,7 @@
       A.renderAll();
       close();
       if (bad === 0) {
-        A.resShow('ok', '批量已交给中继', n + ' 笔 · 首笔 ' + C.fmtWhen(start) + ' · 每 ' + spanText(gap) + ' 一笔', { stay: true });
+        A.resShow('ok', '批量已交给中继', n + ' 笔 · 首笔 ' + C.fmtWhen(start) + ' · ' + B.win + ' 秒内随机发完', { stay: true });
         A.chime(true);
       } else {
         A.resShow('warn', '部分已提交', ok + ' 笔已交给中继 · ' + bad + ' 笔失败，可在批次清单里重推', { stay: true });
@@ -561,7 +594,7 @@
         '<div class="bringw">' + ring + '<div class="bn"><b>' + st.done + '</b><em>/ ' + total + '</em></div></div>' +
         '<div class="bctx">' +
           '<div class="bcm">' + (g.sameAmount ? A.fmt6(g.amountWei) + ' DAI → 名单发放' : '多金额 · 名单发放') + '</div>' +
-          '<div class="bcs">每 ' + (g.gap >= 60 ? Math.round(g.gap / 60) + ' 分钟' : g.gap + ' 秒') + '一笔 · ' +
+          '<div class="bcs">' + rhythmText(g) + ' · ' +
             hhmmss(st.start) + ' → ' + hhmmss(st.end) + '</div>' +
           (st.next ? '<div class="bcnext">下一笔 <b data-ts="' + st.next + '">' + nextTxt + '</b> · 还剩 ' + (st.pending + st.run) + ' 笔</div>'
             : '<div class="bcnext done">' + (st.fail ? '有 ' + st.fail + ' 笔失败' : '全部完成') + '</div>') +
@@ -602,8 +635,8 @@
     if (!g) return;
     batchSheetId = id;
     $('bsTtl').textContent = '批次 · ' + g.stats.total + ' 笔';
-    $('bsMeta').innerHTML = '每 ' + (g.gap >= 60 ? Math.round(g.gap / 60) + ' 分钟' : g.gap + ' 秒') +
-      '一笔 · ' + hhmmss(g.stats.start) + ' → ' + hhmmss(g.stats.end) +
+    $('bsMeta').innerHTML = rhythmText(g) +
+      ' · ' + hhmmss(g.stats.start) + ' → ' + hhmmss(g.stats.end) +
       '<br><span>' + C.shortAddr(g.from) + ' · 已发 ' + g.stats.done + ' / ' + g.stats.total + '</span>';
     const list = $('bsList');
     list.innerHTML = '';
@@ -666,7 +699,7 @@
     if (!g) return;
     B.text = g.plans.map((p) => p.to + ', ' + A.fmt6(p.amountWei)).join('\n');
     B.mode = 'pair';
-    B.gap = g.gap || 30;
+    B.win = 3;
     B.startTs = defaultStart();
     recalc(); renderP1(); renderCta();
     A.toast('已填入上次批次的 ' + g.plans.length + ' 个地址');
@@ -714,29 +747,27 @@
         '</div>',
         '<div class="bp" id="bp2">',
           '<section class="bsec">',
-            '<div class="bhl">每笔间隔</div>',
-            '<div class="bhn"><b id="bGapBig">30</b><em>秒</em></div>',
+            '<div class="bhl">发送窗口</div>',
+            '<div class="bhn"><b id="bWinBig">3</b><em>秒内发完</em></div>',
             '<div class="bhr">',
               '<div><span>起始</span><b id="bStart">—</b></div>',
               '<div><span>收尾</span><b id="bEnd">—</b></div>',
               '<div><span>全程</span><b id="bSpan">—</b></div>',
             '</div>',
             '<div class="bchips" id="bStartChips">',
-              '<button type="button" data-k="600">10 分钟后</button>',
+              '<button type="button" data-k="60">1 分钟后</button>',
+              '<button type="button" data-k="300">5 分钟后</button>',
               '<button type="button" data-k="1800">30 分钟后</button>',
-              '<button type="button" data-k="3600">1 小时后</button>',
               '<button type="button" data-k="tomorrow9">明天 9:00</button>',
             '</div>',
           '</section>',
           '<section class="bsec">',
             '<div class="bhd"><b>发送密度</b><span id="bDensity"></span></div>',
             '<div class="bruler" id="bRuler"></div>',
-            '<div class="bslider"><input id="bGap" type="range" min="5" max="300" step="5"><div class="bslk"><span>5 秒</span><span>5 分钟</span></div></div>',
-            '<div class="bchips" id="bGapChips">',
-              '<button type="button" data-g="5">5 秒</button>',
-              '<button type="button" data-g="15">15 秒</button>',
-              '<button type="button" data-g="30">30 秒</button>',
-              '<button type="button" data-g="60">1 分钟</button>',
+            '<div class="bchips" id="bWinChips">',
+              '<button type="button" data-w="2">2 秒</button>',
+              '<button type="button" data-w="3">3 秒</button>',
+              '<button type="button" data-w="5">5 秒</button>',
             '</div>',
           '</section>',
           '<section class="bsec">',
@@ -838,14 +869,11 @@
       $('bSheet').hidden = false; $('bSheet').classList.add('on');
     });
 
-    $('bGap').addEventListener('input', () => {
-      B.gap = Math.max(5, Math.min(300, Number($('bGap').value) || 30));
-      renderP2(); renderCta();
-    });
-    $('bGapChips').addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-g]');
+    $('bWinChips').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-w]');
       if (!b) return;
-      B.gap = Number(b.dataset.g);
+      B.win = Number(b.dataset.w);
+      B._offs = null;
       renderP2(); renderCta();
     });
     $('bStartChips').addEventListener('click', (e) => {
