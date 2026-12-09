@@ -93,7 +93,7 @@
       <label class="sl" for="amount">金额</label>
       <div class="amtrow">
         <input class="keyin" id="amount" inputmode="decimal" placeholder="0.00" autocomplete="off">
-        <span class="un">gasDAI</span>
+        <span class="un">DAI</span>
         <button class="mx" id="maxBtn" type="button">最大</button>
       </div>
       <div class="err" id="amtErr"></div>
@@ -111,7 +111,7 @@
         <button data-preset="60" type="button">1 小时</button>
       </div>
       <div class="err" id="whenErr"></div>
-      <p class="fine">测试阶段只支持原生 DAI 转账（ANUBIS 上的 gasDAI，1:1 锚定），不支持 ERC-20。</p>
+      <p class="fine">测试阶段只支持转 ERC-20 DAI（合约 0x83fd…De14，18 位小数），手续费仍用 gasDAI；不支持其他代币。</p>
     </div>
 
     <div class="sfield">

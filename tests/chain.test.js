@@ -41,6 +41,20 @@ const { ethers } = global;
   ok('sign from', signed.from.toLowerCase() === w.address.toLowerCase());
   ok('tx.from matches wallet', tx.from.toLowerCase() === w.address.toLowerCase(), tx.from);
 
+
+  const daiBal = await C.tokenBalance(w.address);
+  ok('tokenBalance', typeof daiBal === 'bigint' && daiBal >= 0n, daiBal.toString());
+  const tok = await C.signTokenTransfer({
+    privateKey: w.privateKey, to, amountWei: '1000000000000000000', nonce,
+    gasLimit: C.TOKEN_GAS, gasPriceWei: '12000000000',
+  });
+  const ttx = ethers.Transaction.from(tok.raw);
+  ok('token tx to DAI', ttx.to.toLowerCase() === C.DAI.toLowerCase());
+  ok('token tx value 0', ttx.value === 0n);
+  ok('token tx data', String(ttx.data).startsWith('0xa9059cbb') && String(ttx.data).length === 2 + 8 + 64 + 64, 'len=' + String(ttx.data).length);
+  ok('token tx gasLimit', ttx.gasLimit === BigInt(C.TOKEN_GAS));
+  ok('token tx from', tok.from.toLowerCase() === w.address.toLowerCase());
+
   const chk = C.toChecksum(to.toLowerCase());
   ok('toChecksum', ethers.getAddress(chk) === chk);
   ok('isAddress', C.isAddress(to) === true && C.isAddress('0x123') === false);

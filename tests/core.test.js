@@ -75,6 +75,13 @@ t('预留余额 = 金额 + gas', () => {
   assert.strictEqual(C.reservedWei(plans, '0xaa').toString(), '252000000000100');
 });
 
+t('DAI 预留按本金/手续费拆开', () => {
+  const plans = [{ from: '0xAA', amountWei: '100', gasLimit: 65000, gasPriceWei: '12000000000', status: 'pending' },
+                 { from: '0xAA', amountWei: '50', gasLimit: 65000, gasPriceWei: '12000000000', status: 'done' }];
+  assert.strictEqual(C.reservedTokenWei(plans, '0xaa').toString(), '100');
+  assert.strictEqual(C.reservedFeeWei(plans, '0xaa').toString(), '780000000000000');
+});
+
 t('计划状态映射', () => {
   assert.strictEqual(C.planState({ status: 'pending' }).text, '排队中');
   assert.strictEqual(C.planState({ status: 'running', itemStatus: 'sent' }).text, '发送中');

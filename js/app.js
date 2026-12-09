@@ -150,11 +150,13 @@
   async function refreshWallet(w) {
     if (!w || S.demo) return;
     try {
-      const [balance, nonce] = await Promise.all([
+      const [balance, nonce, dai] = await Promise.all([
         window.Chain.getBalance(w.address),
         window.Chain.getNonce(w.address, 'pending'),
+        window.Chain.tokenBalance(w.address).catch(() => null),
       ]);
       w.balance = balance;
+      w.tokenBalance = dai;
       w.nonce = nonce;
       w.busy = false;
       renderCompose();
@@ -183,7 +185,7 @@
     const key = normalizeKey(pk);
     const addr = deriveAddress(key);
     if (S.wallets.some((w) => w.address.toLowerCase() === addr.toLowerCase())) throw new Error('这个钱包已经加过了');
-    const w = { address: addr, pk: key, label: String(label || '').trim(), balance: null, nonce: null, busy: true };
+    const w = { address: addr, pk: key, label: String(label || '').trim(), balance: null, tokenBalance: null, nonce: null, busy: true };
     S.wallets.push(w);
     S.selected = addr;
     $('pk').value = '';
@@ -234,7 +236,7 @@
       row.appendChild(code);
       const bal = document.createElement('i');
       bal.className = w.balance != null ? 'ok' : '';
-      bal.textContent = w.balance != null ? fmt6(w.balance) + ' gasDAI' + (w.nonce != null ? ' · nonce ' + w.nonce : '') : (w.err || '读取中…');
+      bal.textContent = w.tokenBalance != null ? fmt6(w.tokenBalance) + ' DAI' + (w.nonce != null ? ' · nonce ' + w.nonce : '') : (w.err || '读取中…');
       row.appendChild(bal);
       if (w.address === S.selected) row.style.outline = '2px solid rgba(18,185,129,.3)';
       row.addEventListener('click', () => {
@@ -252,6 +254,7 @@
 
   /* ═════════ 新建表单 ═════════ */
   const MAX_DELAY_MIN = 1440;
+  const TOKEN_GAS = (window.Chain && window.Chain.TOKEN_GAS) || 65000;
 
   /** 滑块位置 → 分钟（对数刻度：1 分 … 24 小时） */
   function delayFromSlider(v) {
@@ -350,7 +353,7 @@
     if (w) {
       wi.textContent = '✓';
       b.textContent = w.label || C.shortAddr(w.address);
-      sm.textContent = C.shortAddr(w.address) + (w.balance != null ? ' · ' + fmt6(w.balance) + ' gasDAI' : '');
+      sm.textContent = C.shortAddr(w.address) + (w.tokenBalance != null ? ' · ' + fmt6(w.tokenBalance) + ' DAI' : '');
     } else {
       wi.textContent = '＋';
       b.textContent = '添加付款钱包';
@@ -359,24 +362,24 @@
     tx.appendChild(b); tx.appendChild(sm);
     pick.appendChild(wi); pick.appendChild(tx); pick.appendChild(wa);
 
-    const reserved = w ? C.reservedWei(S.plans, w.address) : 0n;
+    const reservedTok = w ? C.reservedTokenWei(S.plans, w.address) : 0n;
     const bh = $('balHint');
     if (!w) {
       bh.textContent = '还没选付款钱包';
       bh.classList.remove('warn');
-    } else if (w.balance == null) {
+    } else if (w.tokenBalance == null) {
       bh.textContent = '余额读取中…';
       bh.classList.remove('warn');
     } else {
-      const avail = w.balance - reserved;
-      bh.innerHTML = '余额 <b>' + fmt6(w.balance) + '</b> · 可用 <b>' + fmt6(avail > 0n ? avail : 0n) + '</b> · 已预约占用 <b>' + fmt6(reserved) + '</b> gasDAI';
+      const avail = w.tokenBalance - reservedTok;
+      bh.innerHTML = 'DAI <b>' + fmt6(w.tokenBalance) + '</b> · 可用 <b>' + fmt6(avail > 0n ? avail : 0n) + '</b> · 已预约 <b>' + fmt6(reservedTok) + '</b> · gas <b>' + fmt6(w.balance) + ' gasDAI</b>';
       bh.classList.toggle('warn', avail <= 0n);
     }
 
     const netGwei = Number(S.chain.gasPriceWei) / 1e9;
     const effGwei = Math.max(Number(S.gasGwei), Math.ceil(netGwei || 0));
-    const fee = C.feeWei(21000, C.weiFromGwei(effGwei));
-    $('feeHint').innerHTML = '21,000 gas × <b>' + effGwei + ' gwei</b> ≈ <b>' + fmt6(fee) + '</b> gasDAI' +
+    const fee = C.feeWei(TOKEN_GAS, C.weiFromGwei(effGwei));
+    $('feeHint').innerHTML = '65,000 gas × <b>' + effGwei + ' gwei</b> ≈ <b>' + fmt6(fee) + '</b> gasDAI' +
       (effGwei > Number(S.gasGwei) ? ' · 网络当前 ' + Math.ceil(netGwei) + ' gwei，自动取高' : '');
 
     // 预览
@@ -411,13 +414,10 @@
 
   function maxAmount() {
     const w = selectedWallet();
-    if (!w || w.balance == null) { toast('余额还没读到'); return; }
-    const reserved = C.reservedWei(S.plans, w.address);
-    const netGwei = Number(S.chain.gasPriceWei) / 1e9;
-    const effGwei = Math.max(Number(S.gasGwei), Math.ceil(netGwei || 0));
-    const fee = C.feeWei(21000, C.weiFromGwei(effGwei));
-    const avail = w.balance - reserved - fee;
-    if (avail <= 0n) { toast('可用余额不够付手续费'); return; }
+    if (!w || w.tokenBalance == null) { toast('DAI 余额还没读到'); return; }
+    const reserved = C.reservedTokenWei(S.plans, w.address);
+    const avail = w.tokenBalance - reserved;
+    if (avail <= 0n) { toast('没有可用的 DAI'); return; }
     $('amount').value = fmt(avail);
     $('amtErr').textContent = '';
     renderCompose();
@@ -437,7 +437,10 @@
         app: 'sgxfer/1',
         from: plan.from,
         to: plan.to,
+        amount: fmt6(plan.amountWei),
         amountWei: plan.amountWei,
+        token: 'DAI',
+        tokenAddr: plan.tokenAddr || window.Chain.DAI,
       },
     };
   }
@@ -475,11 +478,12 @@
     btn.textContent = '读取链上状态…';
 
     try {
-      let clock, balance, baseNonce, gasPrice;
+      let clock, balance, daiBalance, baseNonce, gasPrice;
       try {
-        [clock, balance, baseNonce, gasPrice] = await Promise.all([
+        [clock, balance, daiBalance, baseNonce, gasPrice] = await Promise.all([
           window.Chain.getClock(),
           window.Chain.getBalance(w.address),
+          window.Chain.tokenBalance(w.address),
           window.Chain.getNonce(w.address, 'pending'),
           window.Chain.getGasPrice(),
         ]);
@@ -499,19 +503,24 @@
       const netGwei = Number(gasPrice) / 1e9;
       const effGwei = Math.max(Number(S.gasGwei), Math.ceil(netGwei || 0));
       const gasPriceWei = C.weiFromGwei(effGwei);
-      const fee = C.feeWei(21000, gasPriceWei);
-      const reserved = C.reservedWei(S.plans, w.address);
-      const need = BigInt(amountWei) + fee + reserved;
-      if (balance < need) {
-        throw new Error('余额不够：需要 ' + fmt(need) + ' gasDAI（含占用 ' + fmt(reserved) + '），当前 ' + fmt(balance));
+      const fee = C.feeWei(TOKEN_GAS, gasPriceWei);
+      const reservedTok = C.reservedTokenWei(S.plans, w.address);
+      const reservedFee = C.reservedFeeWei(S.plans, w.address);
+      const daiAvail = daiBalance - reservedTok;
+      if (BigInt(amountWei) > daiAvail) {
+        throw new Error('DAI 余额不够：可用 ' + fmt(daiAvail > 0n ? daiAvail : 0n) + ' DAI（已预约 ' + fmt(reservedTok) + '），本次 ' + fmt(amountWei));
+      }
+      const gasNeed = fee + reservedFee;
+      if (balance < gasNeed) {
+        throw new Error('gasDAI 不够付手续费：需要 ' + fmt(gasNeed) + '（含已占 ' + fmt(reservedFee) + '），当前 ' + fmt(balance));
       }
 
       const nonce = C.nextNonce(baseNonce, S.plans, w.address);
       btn.textContent = '本地签名…';
       let signed;
       try {
-        signed = await window.Chain.signTransfer({
-          privateKey: w.pk, to: to, valueWei: amountWei, nonce: nonce, gasLimit: 21000, gasPriceWei: gasPriceWei,
+        signed = await window.Chain.signTokenTransfer({
+          privateKey: w.pk, to: to, amountWei: amountWei, nonce: nonce, gasLimit: TOKEN_GAS, gasPriceWei: gasPriceWei,
         });
       } catch (e) {
         throw new Error('签名失败：' + e.message);
@@ -523,8 +532,10 @@
         from: signed.from,
         to: window.Chain.toChecksum(to),
         amountWei: amountWei,
+        token: 'DAI',
+        tokenAddr: window.Chain.DAI,
         nonce: nonce,
-        gasLimit: 21000,
+        gasLimit: TOKEN_GAS,
         gasPriceWei: gasPriceWei,
         targetTs: target,
         via: S.relayOn ? 'relay' : 'local',
@@ -547,7 +558,7 @@
         $('amount').value = '';
         $('toAddr').value = '';
         closeSheets();
-        resShow('local', '已排入本地队列', C.fmtWhen(plan.targetTs) + ' · ' + fmt6(plan.amountWei) + ' gasDAI → ' +
+        resShow('local', '已排入本地队列', C.fmtWhen(plan.targetTs) + ' · ' + fmt6(plan.amountWei) + ' DAI → ' +
           C.shortAddr(plan.to) + ' · 到点由本页广播，页面要保持打开');
         chime(true);
         buzz([20, 40, 20]);
@@ -588,7 +599,7 @@
     plan.error = '';
     persist();
     renderAll();
-    const sub = C.fmtWhen(plan.targetTs) + ' · ' + fmt6(plan.amountWei) + ' gasDAI → ' + C.shortAddr(plan.to) +
+    const sub = C.fmtWhen(plan.targetTs) + ' · ' + fmt6(plan.amountWei) + ' DAI → ' + C.shortAddr(plan.to) +
       ' · 任务 ' + String(plan.taskId).slice(0, 10) + '…';
     resShow('pending', r.dup ? '这笔已经在排队（重复提交已合并）' : '已交给中继', sub);
     chime(true);
@@ -746,7 +757,7 @@
 
   function announce(plan) {
     const st = C.planState(plan);
-    const amt = fmt6(plan.amountWei) + ' gasDAI';
+    const amt = fmt6(plan.amountWei) + ' DAI';
     const to = C.shortAddr(plan.to);
     const when = C.fmtWhen(plan.targetTs);
     let kind = 'ok';
@@ -825,7 +836,7 @@
     rc.className = 'ringcard on';
     $('capTxt').textContent = '下一笔 · ' + C.fmtWhen(next.targetTs);
     $('pillTxt').className = 'pill on';
-    $('pillTxt').textContent = fmt6(next.amountWei) + ' gasDAI → ' + C.shortAddr(next.to);
+    $('pillTxt').textContent = fmt6(next.amountWei) + ' DAI → ' + C.shortAddr(next.to);
     const st = C.planState(next);
     if (next.via === 'local') {
       $('glineTxt').innerHTML = st.text + ' · 本地直发 · <b>页面保持打开</b>' + (S.relayOn ? ' · 已关闭中继' : '');
@@ -878,7 +889,7 @@
   function renderCap(next, remain) {
     $('capTxt').textContent = '下一笔 · ' + C.fmtWhen(next.targetTs);
     $('pillTxt').className = 'pill on';
-    $('pillTxt').textContent = fmt6(next.amountWei) + ' gasDAI → ' + C.shortAddr(next.to);
+    $('pillTxt').textContent = fmt6(next.amountWei) + ' DAI → ' + C.shortAddr(next.to);
     if (!updateClock._capAt || Math.abs(updateClock._capAt - next.targetTs) > 0.1) {
       updateClock._capAt = next.targetTs;
       renderRing();
@@ -914,7 +925,7 @@
       const pb = document.createElement('span');
       pb.className = 'pb';
       const b = document.createElement('b');
-      b.textContent = fmt6(p.amountWei) + ' gasDAI → ' + C.shortAddr(p.to);
+      b.textContent = fmt6(p.amountWei) + ' DAI → ' + C.shortAddr(p.to);
       const sm = document.createElement('small');
       sm.innerHTML = '<i class="via ' + (p.via === 'local' ? 'local' : 'relay') + '">' +
         (p.via === 'local' ? '本地' : '中继') + '</i>' + C.fmtWhen(p.targetTs) + ' · ' + st.text +
@@ -1014,13 +1025,13 @@
       rows.appendChild(row);
     };
     add('状态', '', '<span class="chipst ' + st.cls + '">' + st.text + '</span>');
-    add('金额', fmt6(p.amountWei) + ' gasDAI');
+    add('金额', fmt6(p.amountWei) + ' DAI');
     add('收款', p.to);
     add('付款', p.from);
     add('到点', C.fmtWhen(p.targetTs));
     add('方式', p.via === 'local' ? '本地直发 · 本页广播' : '中继托管');
     add('Nonce', p.nonce != null ? '#' + p.nonce : '—');
-    add('手续费上限', fmt6(C.feeWei(p.gasLimit || 21000, p.gasPriceWei || '0')) + ' gasDAI');
+    add('手续费上限', fmt6(C.feeWei(p.gasLimit || TOKEN_GAS, p.gasPriceWei || '0')) + ' gasDAI');
     if (p.taskId) add('中继任务', p.taskId);
     if (p.txHash) add('交易哈希', p.txHash);
     if (p.error) add('原因', p.error);
@@ -1169,7 +1180,7 @@
     const to = '0x9c2b1d4e7f0a3b6c9d2e5f8a1b4c7d0e3f6a9b2c';
     S.chain = { ok: true, ts: nowSec, at: Date.now(), gasPriceWei: 12000000000n, err: '' };
     S.relay = { ok: true, busy: false, err: '' };
-    S.wallets = [{ address: from, pk: '', label: '主钱包', balance: 2400000000000000000n, nonce: 13, busy: false }];
+    S.wallets = [{ address: from, pk: '', label: '主钱包', balance: 2400000000000000000n, tokenBalance: 240000000000000000000n, nonce: 13, busy: false }];
     S.selected = from;
     S.plans = [
       {

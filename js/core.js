@@ -157,6 +157,30 @@
     return total;
   }
 
+  /** 活跃预约里占用的转账本金（DAI） */
+  function reservedTokenWei(plans, from) {
+    const key = String(from || '').toLowerCase();
+    let total = 0n;
+    for (const p of plans || []) {
+      if (String(p.from || '').toLowerCase() !== key) continue;
+      if (isTerminal(p.status) || p.status === 'cancelled') continue;
+      try { total += BigInt(p.amountWei || 0); } catch (e) { /* ignore */ }
+    }
+    return total;
+  }
+
+  /** 活跃预约里占用的手续费（gasDAI） */
+  function reservedFeeWei(plans, from) {
+    const key = String(from || '').toLowerCase();
+    let total = 0n;
+    for (const p of plans || []) {
+      if (String(p.from || '').toLowerCase() !== key) continue;
+      if (isTerminal(p.status) || p.status === 'cancelled') continue;
+      try { total += BigInt(p.gasLimit || 0) * BigInt(p.gasPriceWei || 0); } catch (e) { /* ignore */ }
+    }
+    return total;
+  }
+
   function feeWei(gasLimit, gasPriceWei) {
     return BigInt(gasLimit || 0) * BigInt(gasPriceWei || 0);
   }
@@ -199,7 +223,7 @@
     DECIMALS, GAS_LIMIT, MIN_LEAD_SEC, MAX_LEAD_SEC, TERMINAL, TASK_CN, ITEM_CN,
     isTerminal, parseAmount, formatAmount, gweiFromWei, weiFromGwei,
     pad2, fmtLocal, dayWord, fmtWhen, fmtClock,
-    chainTarget, validateTarget, laterThanActive, nextNonce, reservedWei, feeWei,
+    chainTarget, validateTarget, laterThanActive, nextNonce, reservedWei, reservedTokenWei, reservedFeeWei, feeWei,
     shortAddr, planState, summarize, idempotencyKey,
   };
 });

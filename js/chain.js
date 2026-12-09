@@ -6,6 +6,11 @@
     explorer: 'https://browser.anubispace.org',
     rpc: ['https://rpc.anubispace.org', 'https://rpc2.anubispace.org'],
   };
+
+  /** ANUBIS 上的 ERC-20 DAI（18 位） */
+  const DAI = '0x83fd06F0846d9D90B3016bF670Efe2E0B11cDe14';
+  const TOKEN_GAS = 65000;
+
   let goodRpc = null;
   let callId = 0;
 
@@ -76,6 +81,19 @@
   }
 
   /** 钱包体检：地址、余额、待处理 nonce */
+  function pad32(hex) {
+    return String(hex || '').replace(/^0x/i, '').padStart(64, '0');
+  }
+
+  function tokenTransferData(to, amountWei) {
+    return '0xa9059cbb' + pad32(to) + pad32(BigInt(amountWei).toString(16));
+  }
+
+  async function tokenBalance(owner) {
+    const hex = await rpc('eth_call', [{ to: DAI, data: '0x70a08231' + pad32(owner) }, 'latest']);
+    return BigInt(hex || '0x0');
+  }
+
   function normalizeKey(pk) {
     const k = String(pk || '').trim();
     return /^[0-9a-fA-F]{64}$/.test(k) ? '0x' + k : k;
@@ -86,11 +104,12 @@
     let w;
     try { w = new eth.Wallet(normalizeKey(privateKey)); }
     catch (e) { throw new Error('私钥格式不对'); }
-    const [balance, nonce] = await Promise.all([
+    const [balance, nonce, dai] = await Promise.all([
       getBalance(w.address).catch(() => null),
       getNonce(w.address, 'pending').catch(() => null),
+      tokenBalance(w.address).catch(() => null),
     ]);
-    return { address: w.address, balance, nonce };
+    return { address: w.address, balance, nonce, tokenBalance: dai };
   }
 
   /** 签一笔 type 0 转账；返回 raw 与 txHash（都是本地算的） */
@@ -132,8 +151,25 @@
   function explorerTx(hash) { return NET.explorer + '/tx/' + hash; }
   function explorerAddr(a) { return NET.explorer + '/address/' + a; }
 
+  async function signTokenTransfer(opts) {
+    const eth = E();
+    const w = new eth.Wallet(normalizeKey(opts.privateKey));
+    const tx = {
+      to: DAI,
+      value: 0n,
+      data: tokenTransferData(opts.to, opts.amountWei),
+      chainId: NET.chainId,
+      nonce: Number(opts.nonce),
+      gasLimit: BigInt(opts.gasLimit || TOKEN_GAS),
+      gasPrice: BigInt(opts.gasPriceWei),
+      type: 0,
+    };
+    const raw = await w.signTransaction(tx);
+    return { raw, hash: eth.keccak256(raw), from: w.address };
+  }
+
   root.Chain = {
     NET, rpc, rpcOnce, getClock, getBalance, getNonce, getGasPrice,
-    inspect, signTransfer, sendRaw, getReceipt, waitReceipt, toChecksum, isAddress, explorerTx, explorerAddr,
+    DAI, TOKEN_GAS, inspect, tokenBalance, signTransfer, signTokenTransfer, sendRaw, getReceipt, waitReceipt, toChecksum, isAddress, explorerTx, explorerAddr,
   };
 })(window);
