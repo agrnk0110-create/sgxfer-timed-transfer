@@ -8,3 +8,7 @@ node_modules/
 .wrangler/
 !preview/shots/
 !preview/shots/**
+
+# 本地 wrangler 登录态（勿提交）
+.wrangler-home/
+.npm-cache/
