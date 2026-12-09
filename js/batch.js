@@ -37,7 +37,10 @@
       step: 1, mode: 'pair', text: '', rows: [], stats: { total: 0, ok: 0, dup: 0, bad: 0 },
       uni: '1.5', win: 3, seed: (Math.random() * 1e9) | 0, startTs: defaultStart(), signing: false, prog: null, ignoreBad: false,
     };
-    $('bPage').hidden = false;
+    const pg = $('bPage');
+    pg.hidden = false;
+    void pg.offsetWidth;
+    pg.classList.add('on');
     document.body.classList.add('has-batch');
     render();
     setTimeout(() => { const t = $('bText'); if (t && !t.value) t.focus(); }, 240);
@@ -46,7 +49,9 @@
   function close() {
     if (B && B.signing) { A.toast('正在签名，稍等一下'); return; }
     if (B && (B.step > 1 || B.rows.length) && !window.confirm('退出会丢弃这次的名单，确定？')) return;
-    $('bPage').hidden = true;
+    const pg = $('bPage');
+    pg.classList.remove('on');
+    pg.hidden = true;
     document.body.classList.remove('has-batch');
   }
 
@@ -118,6 +123,7 @@
     if (!B) return;
     $('bNo').textContent = B.step + ' / 3';
     $('bTtl').textContent = B.step === 3 ? '确认并签名' : '新建批量转账';
+    $('bBack').hidden = B.step === 1;
     document.querySelectorAll('#bSteps .bs').forEach((el, i) => {
       el.classList.toggle('on', i + 1 === B.step);
       el.classList.toggle('done', i + 1 < B.step);
@@ -729,10 +735,13 @@
     page.id = 'bPage';
     page.hidden = true;
     page.innerHTML = [
+      '<div class="bbox">',
+      '<div class="bgrab"></div>',
       '<div class="bnav">',
-        '<button class="bbk" id="bBack" type="button" aria-label="返回">‹</button>',
+        '<button class="bbk" id="bBack" type="button" aria-label="上一步">‹</button>',
         '<b id="bTtl">新建批量转账</b>',
         '<span class="bno" id="bNo">1 / 3</span>',
+        '<button class="bx" id="bClose" type="button" aria-label="关闭">✕</button>',
       '</div>',
       '<div class="bsteps" id="bSteps">',
         '<div class="bs on" data-s="1"><i>1</i><em>名单</em></div>',
@@ -821,6 +830,7 @@
         '<button class="bcta" id="bCta" type="button">下一步 · 设定节奏</button>',
         '<div class="bfine" id="bFine"></div>',
       '</div>',
+      '</div>',
     ].join('');
     document.body.appendChild(page);
 
@@ -847,6 +857,8 @@
     const link = $('batchLink');
     if (link) link.addEventListener('click', (e) => { e.preventDefault(); open(); });
 
+    $('bClose').addEventListener('click', close);
+    $('bPage').addEventListener('click', (e) => { if (e.target === $('bPage')) close(); });
     $('bBack').addEventListener('click', () => {
       if (B.step > 1) { B.step--; render(); } else close();
     });

@@ -730,16 +730,25 @@ body.has-sheet .demo-stamp{display:none}
 .blite:first-child{background:#eaf8f1;border-color:#cdebdc}
 .bcard.warn .bring .arc{stroke:#c08a2e}
 
-/* 全屏批量页 */
-.bpage{position:fixed;top:0;bottom:0;left:0;right:0;margin:0 auto;max-width:560px;z-index:92;
-  display:flex;flex-direction:column;overflow:hidden;
+/* 批量转账：底部弹窗（与新建定时转账同一种 sheet） */
+.bpage{position:fixed;inset:0;z-index:96;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(10,16,30,.42);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.bpage.on{display:flex}
+.bpage[hidden]{display:none}
+.bbox{width:100%;max-width:560px;display:flex;flex-direction:column;overflow:hidden;
+  max-height:calc(100dvh - 62px);border-radius:26px 26px 0 0;padding-top:2px;
   background:radial-gradient(120% 80% at 0% 0%,#e3f7ec 0%,rgba(227,247,236,0) 60%),
     radial-gradient(110% 70% at 100% 0%,#efebfb 0%,rgba(239,235,251,0) 55%),#f4f8f6;
-  padding-top:env(safe-area-inset-top)}
-.bpage[hidden]{display:none}
+  box-shadow:0 -24px 60px rgba(8,18,40,.24);
+  animation:bup .26s cubic-bezier(.22,.8,.3,1)}
+@keyframes bup{from{transform:translateY(46px);opacity:.55}to{transform:none;opacity:1}}
+.bgrab{width:38px;height:4px;border-radius:2px;background:#d8dfe9;margin:7px auto 0;flex:none}
 body.has-batch{overflow:hidden}
 
-.bnav{display:flex;align-items:center;gap:10px;padding:14px 18px 4px}
+.bnav{display:flex;align-items:center;gap:10px;padding:9px 16px 2px}
+.bbk[hidden]{display:none}
+.bx{width:32px;height:32px;border:0;border-radius:50%;background:#f1f3fa;color:#7c7a95;
+  font:400 13px/1 inherit;display:grid;place-items:center;flex:none;cursor:pointer}
 .bbk{width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--line);
   color:#5b6275;font:400 19px/1 inherit;display:grid;place-items:center;padding-bottom:2px}
 .bnav b{font-size:17px;letter-spacing:-.3px}

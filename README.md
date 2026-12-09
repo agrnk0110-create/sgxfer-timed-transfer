@@ -80,7 +80,7 @@
 
 - `index.html` / `style.css`：页面与样式（沿用 8913 版的排版、圆环、底部胶囊、弹层）
 - `js/core.js`：纯逻辑（金额、倒计时、状态机、校验）；`js/chain.js`：RPC 与本地签名；`js/relay.js`：中继调用；`js/store.js`：localStorage；`js/app.js`：交互与轮询
-- `js/batch.js`：批量转账三步页（粘贴名单 → 节奏 → 确认签名）、批次卡与批次清单
+- `js/batch.js`：批量转账三步底部弹窗（粘贴名单 → 节奏 → 确认签名，与「新建定时转账」同一种 sheet）、批次卡与批次清单
 - `vendor/ethers.umd.min.js`：ethers 6.13.4（离线可用）
 - `tests/`：`node tests/core.test.js`、`node tests/batch.test.js`、`node tests/chain.test.js`（后者要联网读 ANUBIS RPC）
 - `manifest.webmanifest` / `sw.js` / `icon-*.png`：可添加到主屏、通知图标
