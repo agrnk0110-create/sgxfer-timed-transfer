@@ -193,6 +193,7 @@
     $('pkErr').textContent = '';
     renderWallets();
     renderCompose();
+    renderFirstRun();
     refreshWallet(w);
     return w;
   }
@@ -272,22 +273,74 @@
     const r = m % 60;
     return h + ' 小时' + (r ? ' ' + r + ' 分钟' : '') + '后';
   }
+  function whenClock(ms) {
+    const d = new Date(ms);
+    return C.dayWord(ms / 1000) + ' ' + C.pad2(d.getHours()) + ':' + C.pad2(d.getMinutes()) + ':' + C.pad2(d.getSeconds());
+  }
   function updateTimeText() {
     if (!S.targetMs) return;
-    const mins = Math.max(1, Math.round((S.targetMs - Date.now()) / 60000));
+    const left = Math.max(0, S.targetMs - Date.now());
+    const mins = Math.max(1, Math.round(left / 60000));
     if ($('whenBig')) $('whenBig').textContent = delayText(mins);
-    if ($('whenAt')) $('whenAt').textContent = C.fmtWhen(S.targetMs / 1000) + ' · ' + C.fmtClock((S.targetMs - Date.now())).text;
-    if ($('whenHint')) $('whenHint').textContent = S.relayOn ? '中继到点广播' : '到点由本页广播';
+    if ($('whenAt')) $('whenAt').textContent = whenClock(S.targetMs) + ' · ' + C.fmtClock(left).text;
+    if ($('whenHint')) $('whenHint').textContent = '上下滑动选择';
+  }
+  /* ───── 闹钟式滚轮（时 / 分 / 秒） ───── */
+  const WHEEL_H = 38;
+  let wheelTimer = 0;
+  function wheelCols() { return document.querySelectorAll('#whenWheel .wcol'); }
+  function paintWheel() {
+    wheelCols().forEach((col) => {
+      const idx = Math.round(col.scrollTop / WHEEL_H);
+      col.querySelectorAll('.it').forEach((it, i) => it.classList.toggle('on', i === idx));
+    });
+  }
+  function buildWheel() {
+    wheelCols().forEach((col) => {
+      const max = col.dataset.u === 'h' ? 23 : 59;
+      col.innerHTML = '';
+      const top = document.createElement('div'); top.className = 'wpad'; col.appendChild(top);
+      for (let i = 0; i <= max; i++) {
+        const it = document.createElement('div');
+        it.className = 'it'; it.textContent = C.pad2(i); it.dataset.v = String(i);
+        it.addEventListener('click', () => col.scrollTo({ top: i * WHEEL_H, behavior: 'smooth' }));
+        col.appendChild(it);
+      }
+      const bot = document.createElement('div'); bot.className = 'wpad'; col.appendChild(bot);
+      col.addEventListener('scroll', () => {
+        paintWheel();
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(commitWheel, 110);
+      }, { passive: true });
+    });
+  }
+  function setWheelScroll(h, m, s) {
+    const vals = [h, m, s];
+    wheelCols().forEach((col, i) => { col.scrollTop = vals[i] * WHEEL_H; });
+    paintWheel();
+  }
+  function readWheel() {
+    return Array.from(wheelCols()).map((col) => {
+      const n = col.querySelectorAll('.it').length - 1;
+      return Math.max(0, Math.min(n, Math.round(col.scrollTop / WHEEL_H)));
+    });
+  }
+  function commitWheel() {
+    if (!wheelCols().length || !$('whenWheel')) return;
+    const [h, m, sec] = readWheel();
+    const now = new Date();
+    let t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, sec, 0).getTime();
+    if (t <= Date.now() + 45000) t += 86400000;
+    S.targetMs = t;
+    S.preset = '';
+    if ($('whenErr')) $('whenErr').textContent = '';
+    if ($('pvWhen')) $('pvWhen').textContent = whenClock(t);
+    updateTimeText();
   }
   function syncTimeUI() {
     if (!S.targetMs) return;
-    const mins = Math.max(1, Math.round((S.targetMs - Date.now()) / 60000));
-    const v = sliderFromDelay(mins);
-    const range = $('delayRange');
-    if (range) {
-      range.value = String(v);
-      range.style.setProperty('--fill', (v / 10) + '%');
-    }
+    const d = new Date(S.targetMs);
+    setWheelScroll(d.getHours(), d.getMinutes(), d.getSeconds());
     updateTimeText();
   }
 
@@ -333,11 +386,13 @@
     }
     const floor = Date.now() + 60000, ceil = Date.now() + MAX_DELAY_MIN * 60000;
     S.targetMs = Math.max(floor, Math.min(ceil, S.targetMs));
+    syncTimeUI();
     $('toErr').textContent = '';
     $('amtErr').textContent = '';
     $('whenErr').textContent = '';
     renderCompose();
     openSheet('composeSheet');
+    setTimeout(() => { if (!$('composeSheet').hidden) syncTimeUI(); }, 40);
   }
 
   function renderCompose(opts) {
@@ -384,7 +439,7 @@
 
     // 预览
     const tMs = S.targetMs;
-    $('pvWhen').textContent = tMs ? C.fmtWhen(S.targetMs / 1000) : '—';
+    $('pvWhen').textContent = tMs ? whenClock(tMs) : '—';
     const baseNonce = w && w.nonce != null ? w.nonce : 0;
     const nonce = w ? C.nextNonce(baseNonce, S.plans, w.address) : '—';
     $('pvNonce').textContent = w ? '#' + nonce : '—';
@@ -1285,20 +1340,6 @@
     $('amount').addEventListener('input', () => { $('amtErr').textContent = ''; renderCompose(); });
     $('maxBtn').addEventListener('click', maxAmount);
 
-    $('delayRange').addEventListener('input', () => {
-      const range = $('delayRange');
-      const mins = delayFromSlider(range.value);
-      range.style.setProperty('--fill', (Number(range.value) / 10) + '%');
-      S.targetMs = Date.now() + mins * 60000;
-      S.preset = '';
-      $('whenErr').textContent = '';
-      updateTimeText();
-      markPreset();
-      renderCompose({ keepSlider: true });
-    });
-    document.querySelectorAll('#presetRow button').forEach((b) => {
-      b.addEventListener('click', () => applyPreset(b.dataset.preset));
-    });
     document.querySelectorAll('#gasRow button').forEach((b) => {
       b.addEventListener('click', () => {
         S.gasGwei = Number(b.dataset.gwei);
@@ -1335,6 +1376,7 @@
     if (S.demo) seedDemo();
     else reconcileLocal();
 
+    buildWheel();
     bind();
     if (!S.demo) {
       document.querySelectorAll('#gasRow button').forEach((x) => x.classList.toggle('sel', Number(x.dataset.gwei) === S.gasGwei));

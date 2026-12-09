@@ -116,10 +116,11 @@ header{display:flex;align-items:center;gap:9px;padding:calc(14px + env(safe-area
 .chip span{font:600 11.5px/1 var(--mono);color:#0b7a5c;background:#e9f8f1;border:1px solid #d3efe3;
   border-radius:999px;padding:7px 12px;letter-spacing:.2px;white-space:nowrap;max-width:100%;
   overflow:hidden;text-overflow:ellipsis}
-.cta{width:100%;margin-top:0;height:auto;border:0;border-radius:16px;cursor:pointer;font-family:inherit;
-  color:#fff;padding:13px 14px;text-align:center;display:block;position:relative;overflow:hidden;
+.cta{width:100%;margin-top:0;height:auto;border:0;border-radius:18px;cursor:pointer;font-family:inherit;
+  color:#fff;padding:18px 16px;text-align:center;display:block;position:relative;overflow:hidden;
+  font-size:17px;font-weight:700;letter-spacing:.2px;
   background:linear-gradient(96deg,#1f7a4a,#166039);
-  box-shadow:0 16px 32px rgba(20,90,55,.3);
+  box-shadow:0 20px 40px rgba(20,90,55,.34);
   transition:transform .16s ease,box-shadow .2s ease,filter .2s ease}
 .cta .mtx{position:relative;display:block;text-align:center;min-width:0}
 .cta .mtx b{display:block;font-size:15px;font-weight:700;letter-spacing:.2px}
@@ -395,7 +396,7 @@ body{padding-bottom:0}
 .dock .cancel{margin:4px 0 0}
 
 /* ───── v6 · 对齐 8931（ANUBIS）版式：圆环顶上 + 暗色胶囊 + 底部说明 + 固定 CTA ───── */
-.w{padding-bottom:calc(124px + env(safe-area-inset-bottom))}
+.w{padding-bottom:calc(138px + env(safe-area-inset-bottom))}
 .main{justify-content:flex-start;gap:0;padding:14px 0 0}
 .ringcard{padding:0;display:grid;place-items:center}
 
@@ -653,6 +654,26 @@ body.has-sheet .demo-stamp{display:none}
 .whenscale span:first-child{transform:none}
 .whenscale span:last-child{transform:translateX(-100%)}
 @media (prefers-reduced-motion: reduce){.rng{scroll-behavior:auto}}
+
+/* ───── 到点时间滚轮（闹钟式 HH:MM:SS） ───── */
+.wheel{position:relative;display:flex;align-items:center;justify-content:center;height:190px;margin:2px 0 0;
+  user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.wcol{position:relative;z-index:1;flex:0 0 64px;height:190px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;text-align:center;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 76%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 76%,transparent 100%)}
+.wcol::-webkit-scrollbar{display:none}
+.wcol .wpad{height:76px}
+.wcol .it{height:38px;line-height:38px;font:500 23px/38px -apple-system,"SF Pro Text",var(--mono),sans-serif;
+  color:#b9bccb;font-variant-numeric:tabular-nums;scroll-snap-align:center}
+.wcol .it.on{color:#101520;font-weight:800}
+.wdot{position:relative;z-index:2;flex:0 0 auto;width:16px;text-align:center;font:800 22px/1 -apple-system,sans-serif;color:#c3c6d4}
+.whl{position:absolute;z-index:0;left:50%;transform:translateX(-50%);width:236px;top:76px;height:38px;border-radius:12px;
+  background:#f2f5f9;box-shadow:inset 0 0 0 1px rgba(20,30,40,.04)}
+.wunits{display:flex;justify-content:center;gap:0;margin:2px 0 2px;font-size:10px;color:#a6a9bb}
+.wunits span{flex:0 0 64px;text-align:center}
+.wunits span+span{margin-left:32px}
+
 /* idle 占位别太抢眼 */
 .ringcard.load .clock{color:#c2c5d8}
 .ringcard.load .clock .unit{color:#c2c5d8}

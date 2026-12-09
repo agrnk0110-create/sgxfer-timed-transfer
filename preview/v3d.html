@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eef1fa">
+<title>定时转账 · 雾面 · 方案 D</title>
+<style>
+:root{
+  --ink:#171a2b; --mut:#7b809b; --line:rgba(23,26,43,.08);
+  --accent:#5b5bd6; --accent2:#8b5cf6; --green:#16a97a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{
+  background:#eef1fa;color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",sans-serif;
+  -webkit-font-smoothing:antialiased;position:relative;overflow-x:hidden;
+}
+body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur(70px);pointer-events:none;z-index:0}
+body::before{width:360px;height:360px;left:-120px;top:-100px;background:rgba(123,140,255,.45)}
+body::after{width:320px;height:320px;right:-110px;top:120px;background:rgba(214,160,255,.38)}
+.glow{position:fixed;width:300px;height:300px;left:40%;bottom:-160px;border-radius:50%;filter:blur(80px);background:rgba(120,220,210,.22);pointer-events:none;z-index:0}
+
+.app{position:relative;z-index:1;min-height:100dvh;max-width:430px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px}
+.brand{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.tag{font-size:9px;font-weight:600;color:var(--accent);background:rgba(91,91,214,.1);border-radius:99px;padding:3px 6px;letter-spacing:.02em}
+.logo{width:24px;height:24px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 16px rgba(91,91,214,.35);position:relative;flex:none}
+.logo::after{content:"";position:absolute;inset:7px;border-radius:50%;border:1.5px solid rgba(255,255,255,.85);border-right-color:transparent}
+.wallet{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.55);backdrop-filter:blur(12px);color:#4a4f6a;font:inherit;font-size:12px;font-weight:500;padding:8px 12px;border-radius:99px;cursor:pointer;box-shadow:0 4px 14px rgba(70,80,150,.08)}
+.wallet i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(22,169,122,.14)}
+
+main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:16px 0}
+.card{
+  background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.92);border-radius:28px;
+  backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);
+  box-shadow:0 30px 70px rgba(64,74,160,.13),inset 0 1px 0 rgba(255,255,255,.9);
+  padding:22px;display:flex;flex-direction:column;
+}
+.balance{display:flex;align-items:flex-start;justify-content:space-between}
+.bal-label{font-size:11px;letter-spacing:.09em;color:var(--mut);text-transform:uppercase;margin-bottom:7px}
+.bal{display:flex;align-items:baseline;gap:7px}
+.bal b{font-size:34px;line-height:1;font-weight:650;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.bal span{font-size:13px;font-weight:600;color:var(--mut)}
+.token-badge{display:inline-flex;align-items:center;gap:6px;margin-top:3px;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.9);padding:6px 10px;border-radius:99px;font-size:11px;color:var(--mut)}
+.token-badge b{color:var(--ink);font-weight:600}
+
+.seg{display:flex;gap:4px;background:rgba(232,235,250,.85);border-radius:99px;padding:4px;margin-top:18px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mut);font:inherit;font-size:13px;font-weight:600;padding:9px 0;border-radius:99px;cursor:pointer;transition:.2s}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 4px 14px rgba(60,70,150,.12)}
+
+.field{margin-top:16px}
+.lab{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:var(--mut);margin:0 2px 7px}
+.lab b{font-size:11px;font-weight:500;color:#4a4f6a;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);border-radius:16px;padding:12px 13px;transition:border-color .2s,box-shadow .2s}
+.row:focus-within{border-color:rgba(91,91,214,.45);box-shadow:0 0 0 4px rgba(91,91,214,.08)}
+input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:500}
+#to{font-size:12.5px;letter-spacing:-.01em;text-overflow:ellipsis}
+input::placeholder{color:#b5bad0;font-weight:400}
+.amt{background:rgba(255,255,255,.78)}
+.amt input{font-size:32px;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.sym{font-size:12px;font-weight:600;color:var(--mut)}
+.paste,.max{border:0;background:transparent;color:var(--accent);font:inherit;font-size:11px;font-weight:600;padding:2px 0;cursor:pointer;white-space:nowrap}
+
+.pick{margin-top:4px}
+.pick-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 2px}
+.pick-val{font-size:22px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pick-sub{font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.trackwrap{position:relative}
+input[type=range]{display:block;width:100%;height:28px;margin:0;-webkit-appearance:none;appearance:none;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--accent) 0 var(--p),rgba(23,26,43,.09) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:linear-gradient(135deg,#6a5cff,#a06bff);border:3px solid #fff;box-shadow:0 4px 12px rgba(91,91,214,.35)}
+.ticks{position:relative;height:13px;margin:0 2px;font-size:9.5px;color:#9aa0b8}
+.ticks i{position:absolute;top:0;font-style:normal;transform:translateX(-50%);white-space:nowrap}
+.ticks i.s{transform:none}
+.ticks i.e{left:100%;transform:translateX(-100%)}
+.nudge{display:flex;gap:8px;margin-top:7px}
+.nudge button{flex:1;border:1px solid rgba(91,91,214,.16);background:rgba(91,91,214,.06);color:var(--accent);font:inherit;font-size:11px;font-weight:600;padding:8px 0;border-radius:10px;cursor:pointer}
+
+.fee{display:flex;justify-content:space-between;margin-top:15px;padding:0 3px;font-size:11px;color:var(--mut)}
+.fee b{font-weight:500;color:#4a4f6a;font-variant-numeric:tabular-nums}
+
+.cta{
+  width:100%;height:54px;margin-top:16px;border:0;border-radius:17px;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  box-shadow:0 14px 30px rgba(91,91,214,.32);
+  font:inherit;font-size:15px;font-weight:600;letter-spacing:.01em;transition:transform .12s,filter .2s;
+}
+.cta:active{transform:scale(.985);filter:brightness(1.03)}
+.fine{margin:13px 0 0;text-align:center;font-size:10.5px;color:#8b90a8;letter-spacing:.02em}
+
+.done{position:fixed;inset:0;background:rgba(238,241,250,.7);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;padding:24px;z-index:9}
+.done .panel{width:100%;max-width:330px;background:rgba(255,255,255,.9);border:1px solid #fff;border-radius:26px;padding:28px 24px 22px;text-align:center;box-shadow:0 30px 70px rgba(64,74,160,.2)}
+.done .tick{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;margin:0 auto 16px;box-shadow:0 10px 24px rgba(91,91,214,.35)}
+.done h3{margin:0 0 7px;font-size:17px;letter-spacing:-.01em}
+.done p{margin:0;font-size:11.5px;line-height:1.8;color:var(--mut)}
+.done .again{margin-top:22px;width:100%;height:46px;border:1px solid rgba(91,91,214,.16);border-radius:13px;background:rgba(91,91,214,.07);color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.wheel{position:relative;display:flex;justify-content:center;align-items:center;gap:14px;height:190px;margin-top:8px;-webkit-mask-image:linear-gradient(180deg,transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(180deg,transparent,#000 28%,#000 72%,transparent)}
+.wcol{flex:0 0 62px;height:190px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;position:relative;z-index:1}
+.wcol::-webkit-scrollbar{display:none}
+.wcol .it{height:38px;line-height:38px;text-align:center;font-size:23px;font-weight:600;color:#b9bccb;font-variant-numeric:tabular-nums;scroll-snap-align:center;cursor:pointer}
+.wcol .it.on{color:#171a2b;font-weight:800}
+.wpad{height:76px}
+.wdot{font-size:20px;line-height:190px;color:#b9bccb;font-weight:600;z-index:1}
+.whl{position:absolute;left:50%;transform:translateX(-50%);top:76px;width:246px;height:38px;border-radius:12px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.95);box-shadow:0 2px 12px rgba(60,70,150,.07);pointer-events:none;z-index:0}
+.wunits{display:flex;justify-content:center;gap:14px;font-size:9.5px;color:#9aa0b8;margin-top:6px}
+.wunits span{width:62px;text-align:center}
+@media (max-height:760px){.token-badge{display:none}.card{padding:16px}.field{margin-top:10px}.seg{margin-top:12px}.balance .bal b{font-size:27px}.amt input{font-size:25px}.wheel{height:152px}.wcol{height:152px}.wpad{height:57px}.whl{top:57px;width:246px}.wdot{line-height:152px}.cta{height:48px;margin-top:12px}.fine{margin-top:8px}main{padding:8px 0}}
+@media (max-height:700px){.wheel{height:114px}.wcol{height:114px}.wpad{height:38px}.whl{top:38px}.wdot{line-height:114px}.fee{margin-top:10px}.cta{margin-top:8px}}
+.flink{color:inherit;text-decoration:underline;text-underline-offset:2px}
+[hidden]{display:none!important}
+@media (max-height:800px){
+  main{justify-content:flex-start;padding-top:14px}
+  .field{margin-top:12px}.balance .bal b{font-size:29px}.card{padding:18px}
+  .amt input{font-size:27px}.cta{margin-top:14px;height:50px}
+  .pick-val{font-size:20px}
+}
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="app">
+  <header>
+    <div class="brand"><span class="logo"></span>定时转账 <span class="tag">D · 闹钟滚轮</span></div>
+    <button class="wallet" type="button"><i></i>0x7A3f…9C21</button>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="balance">
+        <div>
+          <div class="bal-label">可用余额</div>
+          <div class="bal"><b id="bal">1,204.56</b><span id="balSym">DAI</span></div>
+        </div>
+        <div class="token-badge">ANUBIS · <b>6714</b></div>
+      </div>
+
+      <div class="seg" role="tablist" aria-label="选择代币">
+        <button type="button" class="on" data-token="DAI">DAI</button>
+        <button type="button" data-token="LGNS">LGNS</button>
+      </div>
+
+      <label class="field">
+        <span class="lab">收款地址</span>
+        <div class="row">
+          <input id="to" value="0x9f2c4b7e1a8d3f6c5e0b9a7d2c4f6e8a1b3d5c7e" spellcheck="false" autocomplete="off" placeholder="0x 开头">
+          <button class="paste" type="button" id="paste">粘贴</button>
+        </div>
+      </label>
+
+      <label class="field">
+        <span class="lab">金额</span>
+        <div class="row amt">
+          <input id="amount" inputmode="decimal" value="0.5" autocomplete="off" placeholder="0.00">
+          <span class="sym" id="amtSym">DAI</span>
+          <button class="max" type="button" id="max">最大</button>
+        </div>
+      </label>
+
+      <div class="field">
+        <span class="lab"><span>发送时间</span><b id="now">现在 18:25</b></span>
+        <div class="pick">
+          <div class="pick-top">
+            <span class="pick-val" id="abs">今天 18:55</span>
+            <span class="pick-sub" id="rel">约 30 分钟后</span>
+          </div>
+          <div class="wheel" id="wheel">
+            <div class="wcol" data-u="h" aria-label="小时"></div>
+            <span class="wdot">:</span>
+            <div class="wcol" data-u="m" aria-label="分钟"></div>
+            <span class="wdot">:</span>
+            <div class="wcol" data-u="s" aria-label="秒"></div>
+            <div class="whl"></div>
+          </div>
+          <div class="wunits"><span>时</span><span>分</span><span>秒</span></div>
+        </div>
+      </div>
+
+      <div class="fee">
+        <span>网络费 · 标准</span>
+        <b>≈ <span id="fee">0.00041</span> gasDAI</b>
+      </div>
+
+      <button class="cta" id="submit" type="button">预约转账</button>
+    </div>
+    <p class="fine">提前签名 · 到点自动广播 · <a class="flink" href="index.html">← 预览首页</a></p>
+  </main>
+</div>
+
+<div class="done" id="done" hidden>
+  <div class="panel">
+    <div class="tick">✓</div>
+    <h3>已排入队列</h3>
+    <p id="doneSub">今天 18:55 · 0.5 DAI → 0x9f2c…5c7e</p>
+    <button class="again" id="again" type="button">完成</button>
+  </div>
+</div>
+
+<script>(function(){
+  const T = {
+    DAI:  { bal:'1,204.56', amount:'0.5', fee:'0.00041' },
+    LGNS: { bal:'8,420.00', amount:'500', fee:'0.00041' }
+  };
+  let token='DAI', targetMs=0, busy=false;
+  const $ = (id)=>document.getElementById(id);
+  const pad = (n)=>String(n).padStart(2,'0');
+  const H = 38;
+  const col = (u)=>document.querySelector('.wcol[data-u="'+u+'"]');
+  function dayWord(ms){
+    const d=new Date(ms), n=new Date();
+    const key=(x)=>x.getFullYear()*10000+(x.getMonth()+1)*100+x.getDate();
+    return key(d)===key(n) ? '今天' : '明天';
+  }
+  function whenClock(ms){
+    const d=new Date(ms);
+    return dayWord(ms)+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+  }
+  function relText(ms){
+    const m=Math.max(0,Math.round((ms-Date.now())/60000));
+    if(m<60) return '约 '+m+' 分钟后';
+    const h=Math.floor(m/60), r=m%60;
+    return '约 '+h+' 小时'+(r?' '+r+' 分':'')+'后';
+  }
+  function readWheel(u){
+    const c=col(u), max=u==='h'?23:59;
+    return Math.max(0,Math.min(max,Math.round(c.scrollTop/H)));
+  }
+  function setWheelScroll(u,v,smooth){
+    col(u).scrollTo({top:v*H,behavior:smooth?'smooth':'auto'});
+  }
+  function markOn(){
+    ['h','m','s'].forEach(function(u){
+      const v=readWheel(u);
+      Array.prototype.forEach.call(col(u).querySelectorAll('.it'),function(it,i){
+        it.classList.toggle('on',i===v);
+      });
+    });
+  }
+  function commit(){
+    if(busy) return;
+    const n=new Date(), d=new Date(n);
+    d.setHours(readWheel('h'),readWheel('m'),readWheel('s'),0);
+    let t=d.getTime();
+    if(t<=Date.now()+45000) t+=86400000;
+    targetMs=t;
+    markOn();
+    $('abs').textContent=whenClock(t);
+    $('rel').textContent=relText(t);
+    $('now').textContent='现在 '+pad(n.getHours())+':'+pad(n.getMinutes());
+  }
+  function build(){
+    busy=true;
+    Array.prototype.forEach.call(document.querySelectorAll('.wcol'),function(c){
+      const u=c.dataset.u, max=u==='h'?23:59;
+      const top=document.createElement('div'); top.className='wpad'; c.appendChild(top);
+      for(let i=0;i<=max;i++){
+        const it=document.createElement('div');
+        it.className='it'; it.textContent=pad(i);
+        it.addEventListener('click',function(){ setWheelScroll(u,i,true); commit(); });
+        c.appendChild(it);
+      }
+      const bot=document.createElement('div'); bot.className='wpad'; c.appendChild(bot);
+      let tm=0;
+      c.addEventListener('scroll',function(){
+        if(busy) return;
+        clearTimeout(tm);
+        tm=setTimeout(commit,90);
+      });
+    });
+    const d=new Date(Date.now()+30*60000);
+    setWheelScroll('h',d.getHours());
+    setWheelScroll('m',d.getMinutes());
+    setWheelScroll('s',d.getSeconds());
+    busy=false;
+    commit();
+  }
+  function setToken(k){
+    token=k;
+    Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(b){
+      b.classList.toggle('on',b.dataset.token===k);
+    });
+    $('bal').textContent=T[k].bal;
+    $('balSym').textContent=k;
+    $('amtSym').textContent=k;
+    $('fee').textContent=T[k].fee;
+    if(!$('amount').dataset.dirty) $('amount').value=T[k].amount;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(b){
+    b.addEventListener('click',function(){ setToken(b.dataset.token); });
+  });
+  $('amount').addEventListener('input',function(e){
+    e.target.dataset.dirty='1';
+    e.target.value=e.target.value.replace(/[^\d.]/g,'').replace(/(\..*)\./g,'$1');
+  });
+  $('max').addEventListener('click',function(){
+    $('amount').value = token==='DAI' ? '1204.56' : '8420';
+    $('amount').dataset.dirty='1';
+  });
+  $('paste').addEventListener('click',async function(){
+    try{ $('to').value = await navigator.clipboard.readText(); }catch(e){}
+  });
+  $('submit').addEventListener('click',function(){
+    commit();
+    const to=$('to').value.trim(), amt=$('amount').value.trim();
+    if(!/^0x[0-9a-fA-F]{40}$/.test(to)){ $('to').focus(); return; }
+    if(!amt || Number(amt)<=0){ $('amount').focus(); return; }
+    $('doneSub').textContent=whenClock(targetMs)+' · '+amt+' '+token+' → '+to.slice(0,6)+'…'+to.slice(-4);
+    $('done').hidden=false;
+  });
+  $('again').addEventListener('click',function(){ $('done').hidden=true; });
+  setToken('DAI');
+  build();
+})();</script>
+</body>
+</html>

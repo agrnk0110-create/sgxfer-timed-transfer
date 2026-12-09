@@ -2,3 +2,9 @@ shots/
 *.zip
 .DS_Store
 node_modules/
+
+.deploy/
+.npmcache/
+.wrangler/
+!preview/shots/
+!preview/shots/**

@@ -101,15 +101,16 @@
 
     <div class="sfield">
       <label class="sl">到点时间 <b class="whenbig" id="whenBig">10 分钟后</b></label>
-      <div class="whenmeta"><span id="whenAt">今天 18:52</span><span id="whenHint">拖动滑块选择</span></div>
-      <input class="rng" type="range" id="delayRange" min="0" max="1000" value="400" step="1" aria-label="到点时间滑块">
-      <div class="whenscale" id="whenScale"><span style="left:0%">1 分</span><span style="left:37.2%">15 分</span><span style="left:56.3%">1 小时</span><span style="left:80.9%">6 小时</span><span style="left:100%">24 小时</span></div>
-      <div class="pick times" id="presetRow">
-        <button data-preset="1" type="button">1 分钟</button>
-        <button data-preset="10" type="button">10 分钟</button>
-        <button data-preset="30" type="button">30 分钟</button>
-        <button data-preset="60" type="button">1 小时</button>
+      <div class="whenmeta"><span id="whenAt">今天 18:52:00</span><span id="whenHint">上下滑动选择</span></div>
+      <div class="wheel" id="whenWheel" aria-label="到点时间">
+        <div class="wcol" data-u="h" tabindex="0" role="slider" aria-label="时"></div>
+        <span class="wdot" aria-hidden="true">:</span>
+        <div class="wcol" data-u="m" tabindex="0" role="slider" aria-label="分"></div>
+        <span class="wdot" aria-hidden="true">:</span>
+        <div class="wcol" data-u="s" tabindex="0" role="slider" aria-label="秒"></div>
+        <div class="whl" aria-hidden="true"></div>
       </div>
+      <div class="wunits" aria-hidden="true"><span>时</span><span>分</span><span>秒</span></div>
       <div class="err" id="whenErr"></div>
       <p class="fine">测试阶段只支持转 ERC-20 DAI（合约 0x83fd…De14，18 位小数），手续费仍用 gasDAI；不支持其他代币。</p>
     </div>

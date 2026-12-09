@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fdfdfb">
+<title>定时转账 · 瑞士</title>
+<style>
+:root{
+  --ink:#111111; --mut:#77736c; --line:#dcd9d2; --paper:#fdfdfb;
+  --red:#df2b1d; --serif:Georgia,"Times New Roman","Songti SC",serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+.app{min-height:100dvh;max-width:430px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 22px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+
+.topline{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid var(--ink);padding-bottom:10px}
+.topline span{font-size:9.5px;letter-spacing:.2em;font-weight:600;text-transform:uppercase}
+.topline .r{color:var(--mut);font-weight:500}
+
+.hero{display:flex;align-items:flex-end;justify-content:space-between;margin-top:20px}
+h1{margin:0;font-size:27px;line-height:1.1;font-weight:600;letter-spacing:-.03em}
+.issue{font-family:var(--serif);font-size:13px;color:var(--mut);font-style:italic;padding-bottom:2px}
+
+.bal{display:flex;align-items:baseline;gap:10px;margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:11px}
+.bal .k{font-size:9px;letter-spacing:.18em;color:var(--mut);text-transform:uppercase}
+.bal .v{margin-left:auto;font-family:var(--serif);font-size:19px;letter-spacing:-.01em}
+.bal .v small{font-family:-apple-system,"PingFang SC",sans-serif;font-size:10px;color:var(--mut);margin-left:5px;letter-spacing:.06em}
+
+.tok{display:flex;gap:0;margin-top:18px;border:1.5px solid var(--ink)}
+.tok button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-size:12px;font-weight:600;letter-spacing:.14em;padding:11px 0;cursor:pointer;text-transform:uppercase}
+.tok button + button{border-left:1.5px solid var(--ink)}
+.tok button.on{background:var(--ink);color:var(--paper)}
+
+.field{margin-top:20px}
+.lab{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.lab .n{font-family:var(--serif);font-size:11px;color:var(--red);font-style:italic;margin-right:7px}
+.lab .t{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+.lab .when{font-size:11px;color:var(--mut);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--line);padding-bottom:9px;transition:border-color .2s}
+.row:focus-within{border-color:var(--ink)}
+input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;letter-spacing:.01em}
+#to{font-size:12.5px;letter-spacing:0;text-overflow:ellipsis}
+input::placeholder{color:#b6b1a7}
+.amt input{font-family:var(--serif);font-size:48px;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.amt input::placeholder{font-size:40px}
+.sym{font-family:var(--serif);font-size:15px;color:var(--mut);font-style:italic}
+.paste,.max{border:0;background:transparent;font:inherit;font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut);cursor:pointer;padding:3px 0;white-space:nowrap}
+.paste:active,.max:active{color:var(--red)}
+
+.chips{display:flex;margin-top:9px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.chips button{flex:1;border:0;border-right:1px solid var(--line);background:transparent;color:var(--mut);font:inherit;font-size:10px;letter-spacing:.06em;padding:9px 0;cursor:pointer;font-variant-numeric:tabular-nums}
+.chips button:last-child{border-right:0}
+.chips button.on{background:var(--red);color:#fff}
+
+.notes{margin-top:22px;border-top:1px solid var(--line)}
+.notes div{display:flex;gap:9px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:10.5px;color:var(--mut);letter-spacing:.02em}
+.notes i{font-family:var(--serif);font-style:italic;font-size:10px;color:var(--red);min-width:16px}
+.fee{display:flex;justify-content:space-between;align-items:baseline;margin-top:18px;padding-top:0px;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.fee b{font-size:11px;letter-spacing:.03em;color:var(--ink);font-weight:500;text-transform:none;font-variant-numeric:tabular-nums}
+
+footer{margin-top:auto;padding-top:18px}
+.cta{width:100%;height:56px;border:0;background:var(--red);color:#fff;font:inherit;font-size:14px;font-weight:600;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0 20px;transition:filter .2s}
+.cta span{font-family:var(--serif);font-size:19px;line-height:1}
+.cta:active{filter:brightness(.94)}
+.fine{margin:10px 0 0;display:flex;justify-content:space-between;font-size:8.5px;letter-spacing:.13em;text-transform:uppercase;color:#a9a49a}
+
+.done{position:fixed;inset:0;background:rgba(253,253,251,.92);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:24px;z-index:9}
+.done .panel{width:100%;max-width:330px;border:1.5px solid var(--ink);background:var(--paper);padding:28px 24px 22px}
+.done .tick{width:42px;height:42px;border:1.5px solid var(--ink);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:18px;margin:0 auto 18px}
+.done h3{margin:0 0 8px;font-size:16px;letter-spacing:.06em;text-align:center;text-transform:uppercase}
+.done p{margin:0;text-align:center;font-family:var(--serif);font-size:11.5px;line-height:1.8;color:var(--mut)}
+.done .again{margin-top:22px;width:100%;height:44px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:inherit;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+[hidden]{display:none!important}
+@media (max-height:750px){
+  h1{font-size:23px}.field{margin-top:14px}.amt input{font-size:38px}.hero{margin-top:14px}
+  .bal{margin-top:14px}.fee{padding-top:10px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topline"><span>ANUBIS · TIMED TRANSFER</span><span class="r">CHAIN 6714</span></div>
+
+  <div class="hero">
+    <h1>新建定时转账</h1>
+    <span class="issue">No. 01</span>
+  </div>
+
+  <div class="bal">
+    <span class="k">可用余额</span>
+    <span class="v"><span id="bal">1,204.56</span><small id="balSym">DAI</small></span>
+  </div>
+
+  <div class="tok" role="tablist" aria-label="选择代币">
+    <button type="button" class="on" data-token="DAI">DAI</button>
+    <button type="button" data-token="LGNS">LGNS</button>
+  </div>
+
+  <label class="field">
+    <span class="lab"><span><i class="n">01</i><span class="t">收款地址</span></span></span>
+    <div class="row">
+      <input id="to" value="0x9f2c4b7e1a8d3f6c5e0b9a7d2c4f6e8a1b3d5c7e" spellcheck="false" autocomplete="off" placeholder="0x…">
+      <button class="paste" type="button" id="paste">Paste</button>
+    </div>
+  </label>
+
+  <label class="field">
+    <span class="lab"><span><i class="n">02</i><span class="t">金额</span></span><span class="when" id="unitNote">DAI · 18 位小数</span></span>
+    <div class="row amt">
+      <input id="amount" inputmode="decimal" value="0.5" autocomplete="off" placeholder="0.00">
+      <span class="sym" id="amtSym">DAI</span>
+      <button class="max" type="button" id="max">Max</button>
+    </div>
+  </label>
+
+  <div class="field">
+    <span class="lab"><span><i class="n">03</i><span class="t">发送时间</span></span><span class="when" id="when">今天 18:32</span></span>
+    <div class="chips" id="chips">
+      <button type="button" data-min="5">5 分</button>
+      <button type="button" data-min="30" class="on">30 分</button>
+      <button type="button" data-min="60">1 时</button>
+      <button type="button" data-min="360">6 时</button>
+      <button type="button" data-min="1440">24 时</button>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div><i>i.</i>本地签名，私钥不上传、不落盘</div>
+    <div><i>ii.</i>到点由中继广播，关掉页面不影响</div>
+    <div><i>iii.</i>发送前可随时撤销预约</div>
+  </div>
+
+  <div class="fee">
+    <span>04 — 网络费 · 标准</span>
+    <b>≈ <span id="fee">0.00041</span> gasDAI</b>
+  </div>
+
+  <footer>
+    <button class="cta" id="submit" type="button">预约转账 <span>→</span></button>
+    <p class="fine"><span>提前签名</span><span>到点广播</span><span>私钥不出本页</span></p>
+  </footer>
+</div>
+
+<div class="done" id="done" hidden>
+  <div class="panel">
+    <div class="tick">✓</div>
+    <h3>已排入队列</h3>
+    <p id="doneSub">今天 18:32 · 0.5 DAI → 0x9f2c…5c7e</p>
+    <button class="again" id="again" type="button">完成</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const T = {
+    DAI:  { bal:'1,204.56', amount:'0.5', fee:'0.00041', dec:'18 位小数' },
+    LGNS: { bal:'8,420.00', amount:'500', fee:'0.00041', dec:'9 位小数' }
+  };
+  let token = 'DAI', minutes = 30;
+  const $ = (id) => document.getElementById(id);
+
+  function whenText(m){
+    const d = new Date(Date.now() + m * 60000);
+    const hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0');
+    const now = new Date();
+    const same = d.getDate() === now.getDate() && d.getMonth() === now.getMonth();
+    return (same ? '今天 ' : '明天 ') + hh + ':' + mm;
+  }
+  function setToken(k){
+    token = k;
+    document.querySelectorAll('.tok button').forEach(b => b.classList.toggle('on', b.dataset.token === k));
+    $('bal').textContent = T[k].bal;
+    $('balSym').textContent = k;
+    $('amtSym').textContent = k;
+    $('fee').textContent = T[k].fee;
+    $('unitNote').textContent = k + ' · ' + T[k].dec;
+    if (!$('amount').dataset.dirty) $('amount').value = T[k].amount;
+  }
+  document.querySelectorAll('.tok button').forEach(b => b.addEventListener('click', () => setToken(b.dataset.token)));
+  $('amount').addEventListener('input', e => {
+    e.target.dataset.dirty = '1';
+    e.target.value = e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+  });
+  document.querySelectorAll('#chips button').forEach(b => {
+    b.addEventListener('click', () => {
+      minutes = Number(b.dataset.min);
+      document.querySelectorAll('#chips button').forEach(x => x.classList.toggle('on', x === b));
+      $('when').textContent = whenText(minutes);
+    });
+  });
+  $('max').addEventListener('click', () => {
+    $('amount').value = token === 'DAI' ? '1204.56' : '8420';
+    $('amount').dataset.dirty = '1';
+  });
+  $('paste').addEventListener('click', async () => {
+    try { $('to').value = await navigator.clipboard.readText(); } catch(e) {}
+  });
+  $('submit').addEventListener('click', () => {
+    const to = $('to').value.trim(), amt = $('amount').value.trim();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to)) { $('to').focus(); return; }
+    if (!amt || Number(amt) <= 0) { $('amount').focus(); return; }
+    $('doneSub').textContent = whenText(minutes) + ' · ' + amt + ' ' + token + ' → ' + to.slice(0,6) + '…' + to.slice(-4);
+    $('done').hidden = false;
+  });
+  $('again').addEventListener('click', () => { $('done').hidden = true; });
+
+  setToken('DAI');
+  $('when').textContent = whenText(minutes);
+})();
+</script>
+</body>
+</html>

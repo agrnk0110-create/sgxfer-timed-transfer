@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f1">
+<title>定时转账 · 已同步滚轮时间</title>
+<style>
+:root{
+  --ink:#141414; --mut:#7c7a73; --line:#e4e1d8; --paper:#f6f5f1; --card:#fff; --lime:#d8ff3e;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 18px calc(36px + env(safe-area-inset-bottom))}
+
+header{padding-bottom:16px;border-bottom:1.5px solid var(--ink)}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+h1{margin:0;font-size:24px;line-height:1.15;font-weight:700;letter-spacing:-.03em}
+.sub{margin:8px 0 0;font-size:12px;line-height:1.7;color:var(--mut)}
+.chip{flex:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9px;letter-spacing:.12em;border:1.5px solid var(--ink);padding:6px 8px;background:var(--lime);margin-top:2px}
+
+.block{margin-top:22px}
+.block-head{display:flex;align-items:baseline;gap:9px;margin-bottom:12px}
+.block-head span{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:#969289}
+.block-head h2{margin:0;font-size:14px;font-weight:650;letter-spacing:-.01em}
+
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 .shot{aspect-ratio:9/16}
+.grid2 .card .body{padding:10px 11px 12px}
+.grid2 .card h2{font-size:13px;margin:2px 0 0}
+.grid2 .card p{font-size:10px;line-height:1.6;color:var(--mut);margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.grid2 .card .kicker{font-size:8.5px;line-height:1.4;letter-spacing:.06em;color:#969289;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.grid2 .card .go{display:inline-block;margin-top:6px;font-size:9px;font-weight:600;letter-spacing:.06em}
+.grid2 .card .go::after{content:" →"}
+.tagline{font-size:8px;font-weight:600;color:#141414;background:var(--lime);padding:1px 4px;margin-left:4px}
+.grid3 .shot{aspect-ratio:9/16}
+.card{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:transform .18s,box-shadow .18s}
+.card:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(20,20,20,.08)}
+.shot{aspect-ratio:3/4;overflow:hidden;background:#ecebe6;border-bottom:1px solid var(--line)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
+.mini .body{padding:9px 10px 11px}
+.kicker{font-size:8.5px;line-height:1.4;letter-spacing:.06em;color:#969289;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mini h2{margin:2px 0 0;font-size:12px;letter-spacing:-.01em}
+.mini p{margin:4px 0 0;font-size:9.5px;line-height:1.55;color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mini .go{display:inline-block;margin-top:6px;font-size:9px;font-weight:600;letter-spacing:.06em}
+.mini .go::after{content:" →"}
+
+.tip{margin:12px 0 0;font-size:11px;line-height:1.8;color:#8a877f}
+.tip b{color:var(--ink);font-weight:600}
+
+details{margin-top:26px;border-top:1.5px solid var(--ink);padding-top:14px}
+summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:9px;font-size:13px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary span{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:#969289;font-weight:400}
+summary::after{content:"展开";margin-left:auto;font-size:10px;font-weight:500;color:#969289}
+details[open] summary::after{content:"收起"}
+details .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+details .card .body{padding:9px 10px 11px}
+details .card h2{font-size:12px;margin:2px 0 0}
+details .card p{font-size:9.5px;line-height:1.55;color:var(--mut);margin:4px 0 0}
+details .card .kicker{font-family:inherit}
+.legacy-note{font-size:10.5px;color:#969289;margin:12px 0 0;line-height:1.7}
+
+.note{margin:18px 0 0;font-size:10.5px;line-height:1.8;color:#969289}
+
+@media (min-width:620px){
+  h1{font-size:30px}
+  .grid3{gap:16px}
+  .mini .body{padding:12px 13px 14px}
+  .mini h2{font-size:15px}
+  .mini p{font-size:11px}
+  .mini .go{font-size:10.5px;margin-top:8px}
+  details .card h2{font-size:14px}
+  details .card p{font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1>已同步 · 闹钟滚轮</h1>
+      <span class="chip">ANUBIS · 6714</span>
+    </div>
+    <p class="sub">真实 App 的发送时间已经换成和手机闹钟一样的「时 : 分 : 秒」滚轮（D）。下面三种滑杆保留作对照，点开任意一张都能实际拖动。</p>
+  </header>
+
+  <section class="block">
+    <div class="block-head"><span>01</span><h2>时间选择 · 4 个方案</h2></div>
+    <div class="grid2">
+      <a class="card" href="v3d.html">
+        <div class="shot"><img src="shots/v3d.png" alt="方案 D 闹钟滚轮" style="object-position:center 68%"></div>
+        <div class="body">
+          <div class="kicker">D · 闹钟滚轮<span class="tagline">已上线</span></div>
+          <h2>时 : 分 : 秒</h2>
+          <p>三列上下滑，选中行变黑加粗；过点自动顺延明天。</p>
+          <span class="go">打开</span>
+        </div>
+      </a>
+      <a class="card" href="v3a.html">
+        <div class="shot"><img src="shots/v3a.png" alt="方案 A 刻度滑杆"></div>
+        <div class="body">
+          <div class="kicker">A · SCALE</div>
+          <h2>刻度滑杆</h2>
+          <p>一条滑杆 5 分到 24 时，近处更细，配 ±5 分微调。</p>
+          <span class="go">打开</span>
+        </div>
+      </a>
+      <a class="card" href="v3b.html">
+        <div class="shot"><img src="shots/v3b.png" alt="方案 B 分段滑杆"></div>
+        <div class="body">
+          <div class="kicker">B · STEP</div>
+          <h2>分段滑杆</h2>
+          <p>先选分钟 / 小时 / 天，再在档内拖到准确值。</p>
+          <span class="go">打开</span>
+        </div>
+      </a>
+      <a class="card" href="v3c.html">
+        <div class="shot"><img src="shots/v3c.png" alt="方案 C 时间轴"></div>
+        <div class="body">
+          <div class="kicker">C · TIMELINE</div>
+          <h2>24 时时间轴</h2>
+          <p>直接拖到“几点”，过点自动落到明天。</p>
+          <span class="go">打开</span>
+        </div>
+      </a>
+    </div>
+    <p class="tip">App 里用的是 <b>D</b>；想要滑杆手感再回看 <b>A / B / C</b>。</p>
+  </section>
+
+  <details>
+    <summary><span>03</span>上一轮：5 个视觉方向</summary>
+    <div class="grid">
+      <a class="card" href="v1.html">
+        <div class="shot"><img src="shots/v1.png" alt="V1 纸白"></div>
+        <div class="body"><div class="kicker">V1 · 推荐</div><h2>纸白</h2><p>纯白 + 发丝线，最安静。</p></div>
+      </a>
+      <a class="card" href="v2.html">
+        <div class="shot"><img src="shots/v2.png" alt="V2 墨黑"></div>
+        <div class="body"><div class="kicker">V2 · 夜间</div><h2>墨黑</h2><p>OLED 黑 + 荧光绿，倒计时。</p></div>
+      </a>
+      <a class="card" href="v3.html">
+        <div class="shot"><img src="shots/v3.png" alt="V3 雾面原版"></div>
+        <div class="body"><div class="kicker">V3 · 已选</div><h2>雾面原版</h2><p>胶囊快捷时间，无滑杆。</p></div>
+      </a>
+      <a class="card" href="v4.html">
+        <div class="shot"><img src="shots/v4.png" alt="V4 瑞士"></div>
+        <div class="body"><div class="kicker">V4 · 编辑感</div><h2>瑞士</h2><p>衬线数字 + 红线凭证感。</p></div>
+      </a>
+      <a class="card" href="v5.html">
+        <div class="shot"><img src="shots/v5.png" alt="V5 新粗野"></div>
+        <div class="body"><div class="kicker">V5 · 辨识度</div><h2>新粗野</h2><p>米色 + 黑框 + 荧光块。</p></div>
+      </a>
+    </div>
+    <p class="legacy-note">上面的 V3 原版保留了 5 个快捷胶囊，可作为 A/B/C 的对照。</p>
+  </details>
+
+  <p class="note">预览里的余额、地址、手续费都是演示数据。选定方案后，我把它接进真实的钱包签名、中继和 DAI / LGNS 余额读取。</p>
+</div>
+</body>
+</html>
