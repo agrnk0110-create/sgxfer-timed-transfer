@@ -978,7 +978,7 @@
       return;
     }
 
-    list.slice(0, 20).forEach((p) => {
+    list.slice(0, 80).forEach((p) => {
       const st = C.planState(p);
       const btn = document.createElement('button');
       btn.type = 'button';

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KEY = 'sgxfer.plans.v1';
-  const MAX = 60;
+  const MAX = 400;
   const TERMINAL = ['done', 'partial', 'failed', 'expired', 'cancelled', 'missed'];
 
   function load() {

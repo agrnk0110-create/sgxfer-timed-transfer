@@ -585,7 +585,7 @@
     const st = g.stats;
     const total = st.total;
     const pct = total ? Math.round((st.done / total) * 100) : 0;
-    const status = st.allDone ? (st.fail ? '部分失败' : '已完成') : (st.done ? '发放中' : '待发');
+    const status = st.allDone ? (st.fail === total ? '失败' : st.fail ? '部分失败' : '已完成') : (st.done ? '发放中' : '待发');
     const cls = st.allDone ? (st.fail ? 'warn' : 'ok') : 'on';
     const card = document.createElement('section');
     card.className = 'bcard ' + cls;
@@ -608,10 +608,11 @@
         '</div>' +
       '</div>' +
       '<div class="bstrip">' + strip(total, st) + '</div>' +
-      '<div class="bcstats">' +
+      '<div class="bcstats' + (st.fail ? ' five' : '') + '">' +
         '<div><b>' + st.done + '</b><em>已发出</em></div>' +
         '<div><b>' + st.run + '</b><em>发送中</em></div>' +
-        '<div><b>' + (st.pending + st.run) + '</b><em>待发</em></div>' +
+        '<div><b>' + st.pending + '</b><em>待发</em></div>' +
+        (st.fail ? '<div><b>' + st.fail + '</b><em>失败</em></div>' : '') +
         '<div><b>' + A.fmt6(g.plans.reduce((s, p) => s + BigInt(p.amountWei || 0), 0n)) + '</b><em>总额 DAI</em></div>' +
       '</div>' +
       '<div class="bcacts"><button class="blite" type="button" data-view="' + g.id + '">查看 ' + total + ' 笔清单</button>' +
@@ -630,7 +631,7 @@
     let html = '';
     for (let i = 0; i < cells; i++) {
       const frac = total > max ? (i * total) / max : i;
-      const cls = frac < st.done ? 'd' : (frac < st.done + st.run ? 'r' : '');
+      const cls = frac < st.done ? 'd' : (frac < st.done + st.run ? 'r' : (st.fail && frac >= total - st.fail ? 'f' : ''));
       html += '<i class="' + cls + '"></i>';
     }
     return html;
@@ -655,7 +656,7 @@
         '<span class="bsa">' + C.shortAddr(p.to) + '</span>' +
         '<span class="bsm">' + A.fmt6(p.amountWei) + '</span>' +
         '<span class="bst">' + hhmmss(p.targetTs) + '</span>' +
-        '<em>' + st.text + '</em>';
+        '<em class="' + st.cls + '">' + st.text + '</em>';
       row.addEventListener('click', () => { $('bSheet').hidden = true; A.openPlan(p.id); });
       list.appendChild(row);
     });
