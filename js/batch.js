@@ -637,12 +637,15 @@
         '<div><b>' + A.fmt6(g.plans.reduce((s, p) => s + BigInt(p.amountWei || 0), 0n)) + '</b><em>总额 DAI</em></div>' +
       '</div>' +
       '<div class="bcacts"><button class="blite" type="button" data-view="' + g.id + '">查看 ' + total + ' 笔清单</button>' +
-        (st.allDone ? '' : '<button class="blite" type="button" data-cancel="' + g.id + '">取消剩余</button>') + '</div>';
+        (st.allDone ? '<button class="blite danger" type="button" data-clear="' + g.id + '">清除整批</button>'
+                    : '<button class="blite" type="button" data-cancel="' + g.id + '">取消剩余</button>') + '</div>';
     card.querySelector('[data-more]').addEventListener('click', () => openBatchSheet(g.id));
     const v = card.querySelector('[data-view]');
     if (v) v.addEventListener('click', () => openBatchSheet(g.id));
     const c = card.querySelector('[data-cancel]');
     if (c) c.addEventListener('click', () => cancelLeft(g.id));
+    const cl = card.querySelector('[data-clear]');
+    if (cl) cl.addEventListener('click', () => clearBatch(g.id));
     return card;
   }
 
@@ -697,9 +700,28 @@
     $('bsCancel').hidden = false;
     $('bsCancel').textContent = left ? '取消剩余 ' + left + ' 笔' : '没有可取消的';
     $('bsCancel').disabled = !left;
+    const doneAll = g.stats.allDone;
+    $('bsCancel').hidden = doneAll;
+    $('bsClear').hidden = !doneAll;
+    $('bsClear').textContent = '清除整批 · ' + g.stats.total + ' 笔';
     $('bSheet').hidden = false;
     $('bSheet').classList.add('on');
     document.body.classList.add('has-sheet');
+  }
+
+  /** 整批记录一次清掉（只删本机记录，链上已发生的不受影响） */
+  function clearBatch(id) {
+    const g = C.groupBatches(A.S.plans).find((x) => x.id === id);
+    if (!g) return;
+    if (!g.stats.allDone) { A.toast('这一批还有没发完的笔，先取消剩余'); return; }
+    if (!window.confirm('清除这一批 ' + g.stats.total + ' 条记录？只删本机记录，不影响链上已经发生的事。')) return;
+    A.S.plans = A.S.plans.filter((p) => p.batchId !== id);
+    A.persist();
+    A.renderAll();
+    A.toast('批次记录已清除');
+    $('bSheet').hidden = true;
+    $('bSheet').classList.remove('on');
+    document.body.classList.remove('has-sheet');
   }
 
   async function cancelLeft(id) {
@@ -867,6 +889,7 @@
         '<div class="bslist" id="bsList"></div>',
         '<div class="bsbtns">',
           '<button class="ghostbtn" id="bsCancel" type="button">取消剩余</button>',
+          '<button class="ghostbtn danger" id="bsClear" type="button" hidden>清除整批</button>',
           '<button class="ghostbtn" data-close="bSheet" type="button">关闭</button>',
         '</div>',
       '</div>',
@@ -975,6 +998,9 @@
       }
     });
 
+    $('bsClear').addEventListener('click', () => {
+      if (batchSheetId) clearBatch(batchSheetId);
+    });
     $('bsCancel').addEventListener('click', () => {
       if (batchSheetId) cancelLeft(batchSheetId);
     });
