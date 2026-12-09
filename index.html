@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#f1faf6">
+<meta name="description" content="在 ANUBIS 上定时转账：提前本地签名，交给中继到点广播，到点回来查结果。">
+<title>定时转账 · ANUBIS 中继</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 结果通栏（复用 HELIX 的 .res） -->
+<div class="res" id="res" data-k="ok" hidden>
+  <div class="ric" id="resIc">✓</div>
+  <div class="rtx"><b id="resT"></b><span id="resS"></span></div>
+  <button class="rx" id="resX" type="button" aria-label="关闭">✕</button>
+</div>
+
+<div class="w">
+  <header>
+    <div class="mk" aria-hidden="true"></div>
+    <div class="hbt">
+      <div class="hb">定时转账</div>
+      <div class="hsub">ANUBIS · 提前签名 · 中继到点发</div>
+    </div>
+    <div class="sp"></div>
+    <button class="wb" id="relayBtn" type="button" title="中继连接设置">
+      <i class="dot" id="relayDot"></i><span id="relayTxt">中继</span>
+    </button>
+  </header>
+
+  <main class="main">
+    <!-- 环形倒计时（结构沿用 HELIX v6） -->
+    <section class="ringcard load" id="ringCard" aria-live="polite">
+      <div class="ring" id="ring">
+        <div class="inner">
+          <div class="cap" id="capTxt">下一笔 · 定时转账</div>
+          <div class="clock" id="clockTxt">--:--:--</div>
+          <div class="pill" id="pillTxt">先在下方签名一笔</div>
+          <div class="gline" id="glineTxt">链上时间校正中…</div>
+        </div>
+      </div>
+      <button class="capbtn" id="capNew" type="button">＋ 新建 <b>定时转账</b></button>
+    </section>
+
+    <!-- 预约列表 -->
+    <section class="plans" id="plansCard" aria-label="我的预约">
+      <div class="ph"><span>我的预约</span><em id="plansCount">0 笔</em></div>
+      <div id="planList"></div>
+    </section>
+
+    <p class="note">提前签名后，中继会在到点那一刻广播；你随时回来就能看到结果。<br>私钥只在本页内存里参与签名，不上传、不落盘。</p>
+  </main>
+
+  <footer class="dock">
+    <button class="cta" id="cta" type="button">＋ 新建定时转账</button>
+    <button class="cancel" id="relayLink" type="button">中继未连接 · 点此设置</button>
+  </footer>
+</div>
+
+<!-- ═══ 新建定时转账 ═══ -->
+<div class="sheet" id="composeSheet" hidden>
+  <div class="box">
+    <div class="sheetbar">
+      <b>新建定时转账</b>
+      <button class="x" data-close="composeSheet" type="button" aria-label="关闭">✕</button>
+    </div>
+
+    <div class="sfield">
+      <label class="sl">付款钱包</label>
+      <button class="walletpick empty" id="walletPick" type="button">
+        <span class="wi">＋</span>
+        <span class="wtx"><b>添加付款钱包</b><small>私钥只存在本页内存</small></span>
+        <span class="wa">›</span>
+      </button>
+      <div class="balhint" id="balHint"></div>
+    </div>
+
+    <div class="sfield">
+      <label class="sl" for="toAddr">收款地址</label>
+      <div class="keyrow">
+        <input class="keyin" id="toAddr" placeholder="0x 开头的 40 位地址" autocomplete="off" spellcheck="false">
+        <button class="ghostbtn" id="pasteTo" type="button">粘贴</button>
+      </div>
+      <div class="err" id="toErr"></div>
+    </div>
+
+    <div class="sfield">
+      <label class="sl" for="amount">金额</label>
+      <div class="amtrow">
+        <input class="keyin" id="amount" inputmode="decimal" placeholder="0.00" autocomplete="off">
+        <span class="un">gasDAI</span>
+        <button class="mx" id="maxBtn" type="button">最大</button>
+      </div>
+      <div class="err" id="amtErr"></div>
+    </div>
+
+    <div class="sfield">
+      <label class="sl">到点时间 <b class="whenbig" id="whenBig">10 分钟后</b></label>
+      <div class="whenmeta"><span id="whenAt">今天 18:52</span><span id="whenHint">拖动滑块选择</span></div>
+      <input class="rng" type="range" id="delayRange" min="0" max="1000" value="400" step="1" aria-label="到点时间滑块">
+      <div class="whenscale" id="whenScale"><span style="left:0%">1 分</span><span style="left:37.2%">15 分</span><span style="left:56.3%">1 小时</span><span style="left:80.9%">6 小时</span><span style="left:100%">24 小时</span></div>
+      <div class="pick times" id="presetRow">
+        <button data-preset="1" type="button">1 分钟</button>
+        <button data-preset="10" type="button">10 分钟</button>
+        <button data-preset="30" type="button">30 分钟</button>
+        <button data-preset="60" type="button">1 小时</button>
+      </div>
+      <div class="err" id="whenErr"></div>
+      <p class="fine">测试阶段只支持原生 DAI 转账（ANUBIS 上的 gasDAI，1:1 锚定），不支持 ERC-20。</p>
+    </div>
+
+    <div class="sfield">
+      <label class="sl">手续费</label>
+      <div class="pick gas" id="gasRow">
+        <button data-gwei="12" type="button">标准<b>12</b></button>
+        <button data-gwei="14" type="button">稍快<b>14</b></button>
+        <button data-gwei="18" type="button">更快<b>18</b></button>
+      </div>
+      <div class="balhint" id="feeHint"></div>
+    </div>
+
+    <div class="preview" id="preview">
+      <div><span>发送时间</span><b id="pvWhen">—</b></div>
+      <div><span>Nonce</span><b id="pvNonce">—</b></div>
+      <div><span>预计手续费</span><b id="pvFee">—</b></div>
+      <div><span>发送方式</span><b id="pvRelay">签名后提交</b></div>
+    </div>
+    <p class="tip local" id="localWarn">本地模式：到点这一刻页面必须开着，由本页直接广播上链。关掉后 1 小时内重新打开会自动补发，超过 1 小时按错过处理。</p>
+
+    <button class="pri" id="submitBtn" type="button">签名并交给中继<small>本地签名 · 不上传私钥</small></button>
+    <button class="ghost" data-close="composeSheet" type="button">先不弄了</button>
+  </div>
+</div>
+
+<!-- ═══ 钱包 ═══ -->
+<div class="sheet" id="walletSheet" hidden>
+  <div class="box">
+    <div class="sheetbar">
+      <b>付款钱包</b>
+      <button class="x" data-close="walletSheet" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div id="walletList" class="wlist"></div>
+    <div class="sfield">
+      <label class="sl" for="pk">添加私钥</label>
+      <textarea id="pk" placeholder="0x…（只在本页内存使用）" spellcheck="false" autocomplete="off"></textarea>
+      <div class="keyrow">
+        <input class="keyin" id="pkName" placeholder="备注名（可选）" autocomplete="off">
+        <button class="ghostbtn" id="addKey" type="button">添加</button>
+      </div>
+      <div class="err" id="pkErr"></div>
+    </div>
+    <p class="fine">私钥只存在本页内存，刷新即清空。请确认你所在的环境干净。</p>
+  </div>
+</div>
+
+<!-- ═══ 预约详情 ═══ -->
+<div class="sheet" id="planSheet" hidden>
+  <div class="box">
+    <div class="sheetbar">
+      <b id="psTitle">预约详情</b>
+      <button class="x" data-close="planSheet" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div id="psRows" class="planrows"></div>
+    <div class="ps-actions">
+      <button class="ghostbtn" id="psRefresh" type="button">立即刷新</button>
+      <button class="ghostbtn" id="psCancel" type="button">撤销</button>
+      <button class="ghostbtn" id="psRetry" type="button">重新推送</button>
+      <a class="ghostbtn" id="psTx" href="#" target="_blank" rel="noreferrer">浏览器查看</a>
+      <button class="ghostbtn danger" id="psDelete" type="button">删除记录</button>
+    </div>
+    <p class="fine" id="psFine"></p>
+  </div>
+</div>
+
+<!-- ═══ 中继设置 ═══ -->
+<div class="sheet" id="relaySheet" hidden>
+  <div class="box">
+    <div class="sheetbar">
+      <b>中继连接</b>
+      <button class="x" data-close="relaySheet" type="button" aria-label="关闭">✕</button>
+    </div>
+    <label class="swrow" for="relayEnable">
+      <span class="swtx"><b>启用中继服务</b><small>关闭后不再依赖中继：到点由本页直接广播上链</small></span>
+      <span class="sw"><input type="checkbox" id="relayEnable" checked aria-label="启用中继服务"><i></i></span>
+    </label>
+    <div class="srv" id="relaySrv">
+      <span class="dot" id="relaySrvDot"></span>
+      <span class="srv-t"><b id="relaySrvUrl">—</b><small id="relaySrvSt">未测试</small></span>
+    </div>
+    <div class="sfield">
+      <label class="sl" for="relayUrl">地址</label>
+      <input class="keyin" id="relayUrl" spellcheck="false" autocomplete="off">
+    </div>
+    <div class="sfield">
+      <label class="sl" for="relayKey">Key</label>
+      <input class="keyin" id="relayKey" type="password" spellcheck="false" autocomplete="off" placeholder="sk_…">
+    </div>
+    <div class="err" id="relayErr"></div>
+    <button class="pri" id="relaySave" type="button">保存并测试</button>
+    <p class="fine">Key 只存在本机浏览器。页面所在域名必须在中继白名单里，否则浏览器直连会被跨域拦下。</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="vendor/ethers.umd.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/chain.js"></script>
+<script src="js/relay.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
