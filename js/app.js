@@ -1068,6 +1068,12 @@
         pc.appendChild(sub);
       }
       btn.appendChild(dot); btn.appendChild(pb); btn.appendChild(pc);
+      if (C.isTerminal(p.status) || p.status === 'error') {
+        const clr = document.createElement('span');
+        clr.className = 'pclr'; clr.textContent = '清除'; clr.title = '清除这条记录';
+        clr.addEventListener('click', (e) => { e.stopPropagation(); clearPlan(p.id); });
+        btn.appendChild(clr);
+      }
       btn.addEventListener('click', () => openPlanSheet(p.id));
       box.appendChild(btn);
     });
@@ -1238,6 +1244,16 @@
       btn.disabled = false;
       btn.textContent = '立即刷新';
     }
+  }
+
+  function clearPlan(id) {
+    const p = planById(id);
+    if (!p) return;
+    if (!window.confirm('清除这条记录？只删本机记录，不影响链上已经发生的事。')) return;
+    S.plans = S.plans.filter((x) => x.id !== id);
+    persist();
+    renderAll();
+    toast('记录已清除');
   }
 
   function deleteCurrentPlan() {

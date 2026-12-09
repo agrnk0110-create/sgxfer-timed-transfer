@@ -678,6 +678,18 @@
         '<span class="bsm">' + A.fmt6(p.amountWei) + '</span>' +
         '<span class="bst">' + hhmmss(p.targetTs) + '</span>' +
         '<em class="' + st.cls + '">' + st.text + '</em>';
+      if (C.isTerminal(p.status) || p.status === 'error') {
+        const clr = document.createElement('span');
+        clr.className = 'bclr'; clr.textContent = '清除'; clr.title = '清除这条记录';
+        clr.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!window.confirm('清除这条记录？只删本机记录，不影响链上已经发生的事。')) return;
+          A.S.plans = A.S.plans.filter((x) => x.id !== p.id);
+          A.persist(); A.renderAll(); A.toast('记录已清除');
+          openBatchSheet(id);
+        });
+        row.appendChild(clr);
+      }
       row.addEventListener('click', () => { $('bSheet').hidden = true; A.openPlan(p.id); });
       list.appendChild(row);
     });
