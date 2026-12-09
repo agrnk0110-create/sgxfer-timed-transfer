@@ -32,6 +32,8 @@
   function chainNow() {
     return S.chain.ok ? S.chain.ts + (Date.now() - S.chain.at) / 1000 : Date.now() / 1000;
   }
+  /** 本机墙钟秒。中继的 targetTs 就是按墙钟触发，所以预约时间用它，不做链上平移 */
+  function wallNow() { return Date.now() / 1000; }
   function fmt(wei) { return C.formatAmount(wei, 18, 18); }
   function fmt6(wei) { return C.formatAmount(wei, 18, 6); }
   function persist() { try { window.PlanStore.save(S.plans); } catch (e) { /* ignore */ } }
@@ -330,12 +332,14 @@
     const [h, m, sec] = readWheel();
     const now = new Date();
     let t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, sec, 0).getTime();
-    if (t <= Date.now() + 45000) t += 86400000;
+    let rolled = false;
+    if (t <= Date.now() + 45000) { t += 86400000; rolled = true; }
     S.targetMs = t;
     S.preset = '';
     if ($('whenErr')) $('whenErr').textContent = '';
     if ($('pvWhen')) $('pvWhen').textContent = whenClock(t);
     updateTimeText();
+    if (rolled && $('whenHint')) $('whenHint').textContent = '该时刻今天已过，已排到明天';
   }
   function syncTimeUI() {
     if (!S.targetMs) return;
@@ -452,8 +456,8 @@
 
     // 实时校验时间
     if (w && tMs && S.chain.ok) {
-      const target = C.chainTarget(tMs, chainNow(), Date.now());
-      const e = C.validateTarget(target, chainNow());
+      const target = Math.round(tMs / 1000);
+      const e = C.validateTarget(target, wallNow());
       if (e) $('whenErr').textContent = e;
       else {
         const order = C.laterThanActive(S.plans, w.address, target);
@@ -547,9 +551,9 @@
       }
 
       const nowMs = Date.now();
-      const cNow = clock.ts + (nowMs - clock.at) / 1000;
-      const target = C.chainTarget(S.targetMs, cNow, nowMs);
-      const vErr = C.validateTarget(target, cNow);
+      // 中继按墙钟 targetTs 触发（FIRE_LEAD_MS=0）；用本机绝对时间，绝不能拿链上时间平移
+      const target = Math.round(S.targetMs / 1000);
+      const vErr = C.validateTarget(target, wallNow());
       if (vErr) { $('whenErr').textContent = vErr; throw new Error('时间没通过：' + vErr); }
 
       const order = C.laterThanActive(S.plans, w.address, target);
@@ -755,7 +759,7 @@
 
   async function localTick() {
     if (S.demo) return;
-    const now = chainNow();
+    const now = wallNow();
     const due = S.plans.filter((p) => p.via === 'local' && p.status === 'pending' && p.raw && Number(p.targetTs) <= now)
       .sort((a, b) => Number(a.nonce) - Number(b.nonce));
     for (const p of due) await sendLocal(p);
@@ -765,7 +769,7 @@
 
   /** 打开页面时处理本地预约：过点 1 小时内补发，更久算错过 */
   function reconcileLocal() {
-    const now = chainNow();
+    const now = wallNow();
     let changed = false;
     let missed = 0;
     for (const p of S.plans) {
@@ -887,7 +891,7 @@
       return;
     }
 
-    const remain = next.targetTs - chainNow();
+    const remain = next.targetTs - wallNow();
     rc.className = 'ringcard on';
     $('capTxt').textContent = '下一笔 · ' + C.fmtWhen(next.targetTs);
     $('pillTxt').className = 'pill on';
@@ -901,7 +905,7 @@
     }
     if (remain > 0) {
       const total = Math.max(1, next.targetTs - (next.created || Date.now()) / 1000);
-      const pct = Math.max(0, Math.min(100, ((chainNow() - (next.created || Date.now()) / 1000) / total) * 100));
+      const pct = Math.max(0, Math.min(100, ((wallNow() - (next.created || Date.now()) / 1000) / total) * 100));
       ring.style.setProperty('--p', pct.toFixed(1) + '%');
     } else {
       ring.style.setProperty('--p', '100%');
@@ -916,7 +920,7 @@
       el.classList.remove('soon', 'hot');
       return;
     }
-    const remain = next.targetTs - chainNow();
+    const remain = next.targetTs - wallNow();
     const cl = C.fmtClock(remain * 1000);
     el.innerHTML = cl.text + (cl.frac ? '<span class="frac">' + cl.frac + '</span>' : '');
     el.classList.toggle('soon', remain > 0 && remain <= 120);
@@ -990,10 +994,10 @@
       pc.className = 'pc ' + st.cls;
       if (!C.isTerminal(p.status) && p.status !== 'error') {
         pc.dataset.ts = String(p.targetTs);
-        const cl = C.fmtClock((p.targetTs - chainNow()) * 1000);
+        const cl = C.fmtClock((p.targetTs - wallNow()) * 1000);
         pc.textContent = cl.text;
         const sub = document.createElement('small');
-        sub.textContent = p.targetTs > chainNow() ? '剩余' : '到点';
+        sub.textContent = p.targetTs > wallNow() ? '剩余' : '到点';
         pc.appendChild(sub);
         dot.dataset.live = '1';
       } else {
@@ -1083,7 +1087,7 @@
     add('金额', fmt6(p.amountWei) + ' DAI');
     add('收款', p.to);
     add('付款', p.from);
-    add('到点', C.fmtWhen(p.targetTs));
+    add('到点（本机）', whenClock(p.targetTs * 1000));
     add('方式', p.via === 'local' ? '本地直发 · 本页广播' : '中继托管');
     add('Nonce', p.nonce != null ? '#' + p.nonce : '—');
     add('手续费上限', fmt6(C.feeWei(p.gasLimit || TOKEN_GAS, p.gasPriceWei || '0')) + ' gasDAI');

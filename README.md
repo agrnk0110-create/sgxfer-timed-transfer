@@ -58,7 +58,7 @@
 ```
 
 - `GET /v1/tasks/{id}` 查状态；`POST /v1/tasks/{id}/cancel` 撤销。
-- 中继要求 `targetTs` 至少比链上时间晚约 45 秒；页面滑块上限 24 小时，并把 `expiresAt` 设为 `targetTs + 300` 秒（到点后 5 分钟内可重试）。
+- 中继要求 `targetTs` 至少比当前时间晚约 45 秒；页面按**本机墙钟**下发 `targetTs`（到点显示与任务目标一致，链头模式可能晚 1~2 秒），上限 24 小时，并把 `expiresAt` 设为 `targetTs + 300` 秒（到点后 5 分钟内可重试）。
 - 同一 `idempotencyKey` 重提返回同一个任务（页面因此可安全重推）。
 - 页面不传 `chain.rpc`，由中继用它自己的节点，避免客户端指定 RPC 被安全策略拒绝。
 
