@@ -9,7 +9,7 @@
   'use strict';
 
   const DECIMALS = 18;
-  const MIN_LEAD_SEC = 45;          // 至少提前 45 秒（中继要求触发时间不早于服务器时钟）
+  const MIN_LEAD_SEC = 30;          // 最快提前 30 秒（中继若要求更晚，提交会被拒，按提示顺延）
   const MAX_LEAD_SEC = 30 * 86400;  // 最远 30 天
   const TERMINAL = ['done', 'partial', 'failed', 'expired', 'cancelled', 'missed'];
   const GAS_LIMIT = 21000;          // 纯转账
