@@ -16,6 +16,14 @@
 - 本地模式必须保持页面打开（后台标签也行）；关页会错过，1 小时内重新打开会自动补发，超过 1 小时标「错过窗口」。
 - 中继模式下页面关掉也能发，重新打开会自动补查结果。
 
+## 线上地址
+
+- Cloudflare Pages（长期）：https://sgxfer-timed-transfer.pages.dev
+- GitHub Pages（备用）：https://agrnk0110-create.github.io/sgxfer-timed-transfer
+- 源码：https://github.com/agrnk0110-create/sgxfer-timed-transfer
+
+接真中继时，把对应域名（只到域名，如 `https://sgxfer-timed-transfer.pages.dev`）加进中继 key 的 origin 白名单。
+
 ## 本地跑起来
 
 ```sh
