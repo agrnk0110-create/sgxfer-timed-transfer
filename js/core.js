@@ -219,11 +219,130 @@
     return 'sgxfer:' + String(plan.id) + ':' + String(plan.rawHash || '').slice(2, 12);
   }
 
+  /* ── 批量名单 ── */
+  const BATCH_MAX = 50;
+  const BATCH_MIN = 20;
+
+  /**
+   * 解析粘贴的收款名单。
+   * opts.mode = 'pair'（地址,金额）| 'addr'（只填地址，金额统一）
+   * 返回 { rows, stats, skipped }；row.status = ok | dup | bad
+   * 不做校验和（core 不引 ethers），调用方用 Chain.toChecksum 再补。
+   */
+  function parseRecipients(text, opts) {
+    const o = opts || {};
+    const mode = o.mode === 'addr' ? 'addr' : 'pair';
+    const lines = String(text == null ? '' : text).split(/\r?\n/);
+    const rows = [];
+    const seen = Object.create(null);
+
+    lines.forEach((rawLine, i) => {
+      const line = rawLine.trim();
+      if (!line || line.charAt(0) === '#') return;
+
+      const norm = line.replace(/[\t;；，]/g, ',');
+      const parts = norm.indexOf(',') >= 0
+        ? norm.split(',').map((s) => s.trim()).filter((s) => s !== '')
+        : line.split(/\s+/);
+
+      const addrRaw = parts[0] || '';
+      const amtRaw = parts[1] || '';
+      const row = {
+        line: i + 1, raw: line, addr: addrRaw, addrLower: addrRaw.toLowerCase(),
+        amountWei: '', status: 'ok', reason: '', dupOf: 0,
+      };
+
+      if (!/^0x[0-9a-fA-F]{40}$/.test(addrRaw)) {
+        row.status = 'bad';
+        row.reason = '地址格式不对';
+        rows.push(row);
+        return;
+      }
+      if (mode === 'pair') {
+        try {
+          row.amountWei = parseAmount(amtRaw);
+        } catch (e) {
+          row.status = 'bad';
+          row.reason = amtRaw ? e.message : '缺金额';
+          rows.push(row);
+          return;
+        }
+      }
+      if (seen[row.addrLower]) {
+        row.status = 'dup';
+        row.dupOf = seen[row.addrLower];
+        row.reason = '与第 ' + seen[row.addrLower] + ' 行重复';
+        rows.push(row);
+        return;
+      }
+      seen[row.addrLower] = row.line;
+      rows.push(row);
+    });
+
+    const stats = { total: rows.length, ok: 0, dup: 0, bad: 0 };
+    rows.forEach((r) => {
+      if (r.status === 'ok') stats.ok++;
+      else if (r.status === 'dup') stats.dup++;
+      else stats.bad++;
+    });
+    return { rows, stats, skipped: 0 };
+  }
+
+  /** 一个批次的进度统计 */
+  function batchStats(plans) {
+    const list = plans || [];
+    const st = { total: list.length, done: 0, fail: 0, run: 0, pending: 0, next: null, start: null, end: null };
+    let nextT = null;
+    list.forEach((p) => {
+      const it = p.itemStatus;
+      if (it === 'success' || p.status === 'done' || p.status === 'partial') st.done++;
+      else if (['reverted', 'dropped', 'missed', 'failed', 'cancelled'].indexOf(it) >= 0) st.fail++;
+      else if (['failed', 'expired', 'cancelled', 'missed'].indexOf(p.status) >= 0) st.fail++;
+      else if (p.status === 'running' || it === 'sent') st.run++;
+      else st.pending++;
+      const t = Number(p.targetTs);
+      if (st.start == null || t < st.start) st.start = t;
+      if (st.end == null || t > st.end) st.end = t;
+      if (it !== 'success' && p.status !== 'done' && !isTerminal(p.status) && p.status !== 'error') {
+        if (nextT == null || t < nextT) nextT = t;
+      }
+    });
+    st.next = nextT;
+    st.allDone = st.total > 0 && st.done + st.fail === st.total;
+    return st;
+  }
+
+  /** 按 batchId 聚合 */
+  function groupBatches(plans) {
+    const map = new Map();
+    (plans || []).forEach((p) => {
+      if (!p.batchId) return;
+      let g = map.get(p.batchId);
+      if (!g) { g = { id: p.batchId, plans: [] }; map.set(p.batchId, g); }
+      g.plans.push(p);
+    });
+    const out = [];
+    map.forEach((g) => {
+      g.plans.sort((a, b) => Number(a.targetTs) - Number(b.targetTs));
+      g.stats = batchStats(g.plans);
+      g.from = g.plans[0].from;
+      g.label = g.plans[0].batchLabel || '';
+      g.gap = Number(g.plans[0].batchGap || 0);
+      g.createdAt = Number(g.plans[0].created || 0);
+      g.amountWei = g.plans[0].amountWei;
+      g.sameAmount = g.plans.every((p) => p.amountWei === g.plans[0].amountWei);
+      out.push(g);
+    });
+    out.sort((a, b) => b.stats.start - a.stats.start);
+    return out;
+  }
+
   return {
     DECIMALS, GAS_LIMIT, MIN_LEAD_SEC, MAX_LEAD_SEC, TERMINAL, TASK_CN, ITEM_CN,
     isTerminal, parseAmount, formatAmount, gweiFromWei, weiFromGwei,
     pad2, fmtLocal, dayWord, fmtWhen, fmtClock,
     chainTarget, validateTarget, laterThanActive, nextNonce, reservedWei, reservedTokenWei, reservedFeeWei, feeWei,
     shortAddr, planState, summarize, idempotencyKey,
+    BATCH_MAX, BATCH_MIN, parseRecipients, batchStats, groupBatches,
   };
 });

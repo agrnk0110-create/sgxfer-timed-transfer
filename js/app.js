@@ -913,6 +913,7 @@
   }
 
   function updateClock() {
+    if (window.Batch) window.Batch.tick();
     const next = C.summarize(S.plans).next;
     const el = $('clockTxt');
     if (!next) {
@@ -958,14 +959,18 @@
   function renderPlans() {
     const box = $('planList');
     box.innerHTML = '';
-    const active = S.plans.filter((p) => !C.isTerminal(p.status) && p.status !== 'error')
+    const active = S.plans.filter((p) => !p.batchId && !C.isTerminal(p.status) && p.status !== 'error')
       .sort((a, b) => a.targetTs - b.targetTs);
-    const past = S.plans.filter((p) => C.isTerminal(p.status) || p.status === 'error')
+    const past = S.plans.filter((p) => !p.batchId && (C.isTerminal(p.status) || p.status === 'error'))
       .sort((a, b) => b.targetTs - a.targetTs);
     const list = active.concat(past);
-    $('plansCount').textContent = active.length ? active.length + ' 笔进行中 · 共 ' + S.plans.length : '共 ' + S.plans.length + ' 笔';
+    const bgroups = C.groupBatches(S.plans).filter((g) => !g.stats.allDone);
+    const doing = active.length + bgroups.length;
+    $('plansCount').textContent = doing
+      ? doing + ' 项进行中 · 共 ' + S.plans.length + ' 笔'
+      : '共 ' + S.plans.length + ' 笔';
 
-    if (!list.length) {
+    if (!list.length && !bgroups.length) {
       const d = document.createElement('div');
       d.className = 'pempty';
       d.textContent = '还没有预约。点下面按钮，选收款地址和到点时间，签一笔。';
@@ -1055,6 +1060,7 @@
   function renderAll() {
     renderRing();
     renderPlans();
+    if (window.Batch) window.Batch.renderHome();
     renderRelay();
     renderCompose();
     renderFirstRun();
@@ -1368,6 +1374,27 @@
     });
   }
 
+  /* ═════════ 批量转账桥 ═════════ */
+  window.__APP = {
+    S: S,
+    persist: persist,
+    renderAll: renderAll,
+    toast: toast,
+    resShow: resShow,
+    chime: chime,
+    wallNow: wallNow,
+    fmt6: fmt6,
+    selectedWallet: selectedWallet,
+    planById: planById,
+    openPlan: openPlanSheet,
+    openRelay: openRelaySheet,
+    openWallets: function () {
+      walletReturn = true;
+      renderWallets();
+      openSheet('walletSheet');
+    },
+  };
+
   /* ═════════ 启动 ═════════ */
   async function boot() {
     const params = new URLSearchParams(location.search);
@@ -1379,6 +1406,7 @@
     }
     if (S.demo) seedDemo();
     else reconcileLocal();
+    if (window.Batch) window.Batch.init(window.__APP);
 
     buildWheel();
     bind();
