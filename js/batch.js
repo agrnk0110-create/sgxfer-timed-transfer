@@ -136,6 +136,14 @@
     renderCta();
   }
 
+  /** 钱包切换后：清掉按旧钱包算好的缓存，再整体刷新 */
+  function refresh() {
+    if (!B) return;
+    B._offs = null; B._end = null; B._total = null; B._fee = null; B._nonce0 = null;
+    if (B.step >= 2) renderP2();
+    render();
+  }
+
   function renderP1() {
     const ta = $('bText');
     if (document.activeElement !== ta && ta.value !== B.text) ta.value = B.text;
@@ -998,7 +1006,7 @@
   }
 
   window.Batch = {
-    init, open, close, renderHome, refresh: render, tick, seedDemo, submit,
+    init, open, close, renderHome, refresh, tick, seedDemo, submit,
     _state: () => B,
   };
 })();

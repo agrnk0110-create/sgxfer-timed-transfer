@@ -731,7 +731,7 @@ body.has-sheet .demo-stamp{display:none}
 .bcard.warn .bring .arc{stroke:#c08a2e}
 
 /* 批量转账：底部弹窗（与新建定时转账同一种 sheet） */
-.bpage{position:fixed;inset:0;z-index:96;display:none;align-items:flex-end;justify-content:center;
+.bpage{position:fixed;inset:0;z-index:88;display:none;align-items:flex-end;justify-content:center;
   background:rgba(10,16,30,.42);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 .bpage.on{display:flex}
 .bpage[hidden]{display:none}
