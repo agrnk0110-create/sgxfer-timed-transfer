@@ -37,7 +37,7 @@ input[type=file]{width:100%;font-size:13px;padding:8px 0}
 
   <div class="card">
     <h2>1 · 生成待签交易二维码</h2>
-    <p class="hint">两种协议都试：<b>A</b> 新版 EVM 协议（ethereum:signTransaction，返回 rawTransaction）；<b>B</b> 观察/冷钱包格式（coldWalletSign，返回 raw 十六进制）。<br>
+    <p class="hint"><b style="color:#b3261e">⚠️ 必须用 TP「冷钱包」的扫码入口扫这个二维码；普通「扫一扫」会把它当成转账码（把整串 URI 填进收款地址），见实测记录。</b><br>两种协议都试：<b>A</b> 新版 EVM 协议（ethereum:signTransaction，返回 rawTransaction）；<b>B</b> 观察/冷钱包格式（coldWalletSign，返回 raw 十六进制）。<br>
     常用流程：把本页开在手机浏览器（或电脑） → 截图二维码 → TP 扫一扫「从相册识别」 → 确认签名 → TP 显示签名结果二维码 → 再截图上传到下面第 3 步。</p>
     <button class="btn pri" id="btnA">生成 A · ethereum:signTransaction 二维码</button>
     <button class="btn alt" id="btnB">生成 B · coldWalletSign 二维码</button>

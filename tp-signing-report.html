@@ -81,6 +81,7 @@
         <div class="step"><span class="sn">2</span><div class="stx"><b>TP 扫码签名</b>扫一扫（或从相册识别截图）→ 原生确认窗 → 签名 → 显示签名结果二维码</div></div>
         <div class="step"><span class="sn">3</span><div class="stx"><b>回传页面</b>签名结果二维码截图上传 → 页面 jsQR 解码 + ethers 校验 chainId/from → 得到 raw（不广播）</div></div>
         <div class="fine">代价：每笔一个二维码 + 一次截图回传，全程人工，适合少量单笔；大规模批量仍建议「到点签名」。探针页：probe/tp-qr-probe.html</div>
+        <div class="fine" style="color:#b3261e">实测（2026-12-10 第一轮）：普通「扫一扫」把请求二维码当成了转账码 —— 接收地址被填成整串 URI、无法提交。说明 signTransaction 协议必须从 TP「冷钱包」的扫码入口进入，普通扫一扫不认。</div>
       </div>
     </section>
 
