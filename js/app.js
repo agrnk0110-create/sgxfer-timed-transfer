@@ -1407,6 +1407,29 @@
       } catch (e) { $('pkErr').textContent = e.message; }
     });
     $('pk').addEventListener('input', () => { $('pkErr').textContent = ''; });
+
+    // 扫码导入：全屏相机自动识别 / 从相册选图；只回填，不自动添加
+    const qrFill = (r) => {
+      if (!r) return;
+      if (!r.ok) {
+        if (r.reason !== 'cancelled') $('pkErr').textContent = r.message || '扫码失败';
+        return;
+      }
+      $('pk').value = r.privateKey;
+      $('pk').dispatchEvent(new Event('input', { bubbles: true }));
+      $('pkErr').textContent = '';
+      toast(r.address ? ('已识别 ' + C.shortAddr(r.address) + '，核对后点添加') : '已识别私钥，核对后点添加');
+    };
+    const openQr = (album) => {
+      if (!window.PrivateKeyQr) { $('pkErr').textContent = '扫码模块未加载，请刷新页面'; return; }
+      $('pkErr').textContent = '';
+      const p = album
+        ? window.PrivateKeyQr.openAlbum({ deriveAddress: deriveAddress })
+        : window.PrivateKeyQr.openCamera({ deriveAddress: deriveAddress, albumFallback: true });
+      p.then(qrFill).catch((e) => { $('pkErr').textContent = '扫码失败：' + (e && e.message || e); });
+    };
+    $('pkScan').addEventListener('click', () => openQr(false));
+    $('pkAlbum').addEventListener('click', () => openQr(true));
     $('keepKeys').addEventListener('change', (e) => {
       S.keepKeys = !!e.target.checked;
       if (S.keepKeys) {

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>截图解码探针</title>
+<style>body{font:14px/1.5 -apple-system,sans-serif;margin:16px}pre{background:#0f1322;color:#c8d3ff;padding:12px;border-radius:10px;white-space:pre-wrap;font:12px/1.5 Menlo,monospace}</style>
+</head>
+<body>
+<h1>截图 → jsQR 解码</h1>
+<pre id="out">running…</pre>
+<canvas id="c" style="border:1px solid #ddd;max-width:100%"></canvas>
+<script src="../vendor/jsQR.js"></script>
+<script>
+(async function(){
+  const out=document.getElementById('out'); const res=[];
+  function rec(name,pass,detail){res.push({name,pass,detail}); out.textContent=JSON.stringify(res,null,1);}
+  try{
+    const r=await fetch('../shots/qr-shot.png?t='+Date.now());
+    const blob=await r.blob();
+    let bmp;
+    try{ bmp=await createImageBitmap(blob); }catch(e){ rec('createImageBitmap',false,e.message); }
+    if(bmp){
+      const cv=document.getElementById('c'); cv.width=bmp.width; cv.height=bmp.height;
+      const ctx=cv.getContext('2d',{willReadFrequently:true}); ctx.drawImage(bmp,0,0);
+      const d=ctx.getImageData(0,0,cv.width,cv.height);
+      const t0=performance.now(); const code=jsQR(d.data,cv.width,cv.height);
+      rec('screenshot '+bmp.width+'x'+bmp.height, !!code, code?('decoded in '+Math.round(performance.now()-t0)+'ms · len='+code.data.length):'no qr');
+      // 再测一次缩放到 750 宽（模拟页面里压缩解码）
+      if(bmp.width>750){
+        const cv2=document.createElement('canvas'); const s=750/bmp.width;
+        cv2.width=750; cv2.height=Math.round(bmp.height*s);
+        const c2=cv2.getContext('2d',{willReadFrequently:true}); c2.drawImage(bmp,0,0,cv2.width,cv2.height);
+        const d2=c2.getImageData(0,0,cv2.width,cv2.height); const code2=jsQR(d2.data,cv2.width,cv2.height);
+        rec('screenshot downscaled 750w', !!code2, code2?('len='+code2.data.length):'no qr');
+      }
+    }
+  }catch(e){ rec('fetch',false,e.message); }
+})();
+</script>
+</body></html>

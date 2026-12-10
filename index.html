@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261210d">
+<link rel="stylesheet" href="style.css?v=20261210e">
 </head>
 <body>
 
@@ -160,6 +160,10 @@
         <input class="keyin" id="pkName" placeholder="备注名（可选）" autocomplete="off">
         <button class="ghostbtn" id="addKey" type="button">添加</button>
       </div>
+      <div class="qrrow">
+        <button class="ghostbtn" id="pkScan" type="button" aria-label="打开相机扫私钥二维码">扫码</button>
+        <button class="ghostbtn" id="pkAlbum" type="button" aria-label="从相册选择私钥二维码截图">从相册</button>
+      </div>
       <div class="err" id="pkErr"></div>
     </div>
     <label class="keepl"><input type="checkbox" id="keepKeys"> 测试环境：刷新页面后保留私钥</label>
@@ -224,6 +228,7 @@
 <script src="js/relay.js?v=20261210d"></script>
 <script src="js/store.js?v=20261210d"></script>
 <script src="js/batch.js?v=20261210d"></script>
-<script src="js/app.js?v=20261210d"></script>
+<script src="dist/private-key-qr.js?v=20261210e"></script>
+<script src="js/app.js?v=20261210e"></script>
 </body>
 </html>

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>private-key-qr 模块测试</title>
+<style>
+  body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#f6f5fb;color:#241e45;padding:18px;margin:0}
+  h1{font-size:18px;margin:0 0 8px}
+  p{color:#6b6488;font-size:12px;margin:0 0 14px}
+  pre{background:#fff;border:1px solid #e6e1f2;border-radius:12px;padding:14px;white-space:pre-wrap;word-break:break-word;font-size:12px;min-height:120px}
+</style>
+</head>
+<body>
+<h1>private-key-qr 模块测试</h1>
+<p>自动跑：解析器用例 → 模拟相机自动识别 → 误扫地址拒绝 → 关闭清理。结果在下面。</p>
+<pre id="out">running…</pre>
+<script src="../vendor/ethers.umd.min.js"></script>
+<script src="../vendor/qrcode-generator.js"></script>
+<script src="../dist/private-key-qr.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const out = {};
+  const log = (k, v) => { out[k] = v; };
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const timeout = (ms, value) => new Promise((r) => setTimeout(() => r(value), ms));
+
+  // 1. 解析器
+  const raw = ethers.Wallet.createRandom().privateKey.slice(2);
+  const addr = '0x2c7536E3605D9C16a7a3D7b1898e529396a65c23';
+  const parser = {
+    raw: PrivateKeyQr.parse(raw),
+    prefixed: PrivateKeyQr.parse('0x' + raw),
+    json: PrivateKeyQr.parse(JSON.stringify({ privateKey: '0x' + raw })),
+    upper: PrivateKeyQr.parse(raw.toUpperCase()),
+    keystore: PrivateKeyQr.parse(JSON.stringify({ crypto: { cipher: 'aes-128-ctr' } })),
+    address: PrivateKeyQr.parse(addr),
+    short: PrivateKeyQr.parse(raw.slice(0, 63)),
+    empty: PrivateKeyQr.parse('')
+  };
+  log('parser', {
+    raw: parser.raw.ok && parser.raw.privateKey === '0x' + raw,
+    prefixed: parser.prefixed.ok,
+    json: parser.json.ok && parser.json.privateKey === '0x' + raw,
+    upper: parser.upper.ok && parser.upper.privateKey === '0x' + raw,
+    keystore: !parser.keystore.ok && /keystore/.test(parser.keystore.message),
+    address: !parser.address.ok && /地址/.test(parser.address.message),
+    short: !parser.short.ok,
+    empty: !parser.empty.ok
+  });
+
+  // 2. 模拟相机：画一张二维码，captureStream 喂给 getUserMedia
+  const wallet = ethers.Wallet.createRandom();
+  const qr = qrcode(0, 'M');
+  qr.addData(wallet.privateKey);
+  qr.make();
+  const qrCanvas = document.createElement('canvas');
+  qrCanvas.width = 640;
+  qrCanvas.height = 640;
+  const qrCtx = qrCanvas.getContext('2d');
+  const drawQr = () => {
+    qrCtx.fillStyle = '#fff';
+    qrCtx.fillRect(0, 0, 640, 640);
+    const n = qr.getModuleCount();
+    const cell = Math.floor(640 / (n + 8));
+    const off = Math.floor((640 - cell * n) / 2);
+    qrCtx.fillStyle = '#000';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      if (qr.isDark(y, x)) qrCtx.fillRect(off + x * cell, off + y * cell, cell, cell);
+    }
+  };
+  drawQr();
+  qrCanvas.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
+  document.body.appendChild(qrCanvas);
+  const qrTimer = setInterval(drawQr, 80);
+  const stream = qrCanvas.captureStream(30);
+  const origGum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async () => stream;
+
+  const derive = (k) => new ethers.Wallet(k).address;
+  let cam;
+  try {
+    cam = await Promise.race([
+      PrivateKeyQr.openCamera({ deriveAddress: derive, scanInterval: 100, frameWidth: 720 }),
+      timeout(5000, { ok: false, reason: 'timeout' })
+    ]);
+  } catch (e) {
+    cam = { ok: false, reason: 'threw', message: String(e && e.message || e) };
+  }
+  log('camera', {
+    ok: cam.ok,
+    len: cam.privateKey && cam.privateKey.length,
+    addressMatch: cam.address === wallet.address,
+    source: cam.source,
+    reason: cam.reason || '',
+    message: cam.message || ''
+  });
+  clearInterval(qrTimer);
+  navigator.mediaDevices.getUserMedia = origGum;
+
+  // 3. 误扫地址：应拒绝回填并继续扫，close() 能关掉
+  const addrQr = qrcode(0, 'M');
+  addrQr.addData(addr);
+  addrQr.make();
+  const addrCanvas = document.createElement('canvas');
+  addrCanvas.width = 640; addrCanvas.height = 640;
+  const addrCtx = addrCanvas.getContext('2d');
+  const drawAddr = () => {
+    addrCtx.fillStyle = '#fff'; addrCtx.fillRect(0, 0, 640, 640);
+    const n = addrQr.getModuleCount();
+    const cell = Math.floor(640 / (n + 8));
+    const off = Math.floor((640 - cell * n) / 2);
+    addrCtx.fillStyle = '#000';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      if (addrQr.isDark(y, x)) addrCtx.fillRect(off + x * cell, off + y * cell, cell, cell);
+    }
+  };
+  drawAddr();
+  addrCanvas.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
+  document.body.appendChild(addrCanvas);
+  const addrTimer = setInterval(drawAddr, 80);
+  const addrStream = addrCanvas.captureStream(30);
+  navigator.mediaDevices.getUserMedia = async () => addrStream;
+  const badPromise = PrivateKeyQr.openCamera({ deriveAddress: derive, scanInterval: 100, frameWidth: 720 });
+  await sleep(1600);
+  const overlayOpen = !!document.querySelector('.pkqr-overlay');
+  const closed = PrivateKeyQr.close();
+  const bad = await Promise.race([badPromise, timeout(3000, { ok: false, reason: 'timeout' })]);
+  log('badQr', {
+    overlayOpen,
+    closeReturned: closed,
+    ok: bad.ok,
+    reason: bad.reason || '',
+    overlayGone: !document.querySelector('.pkqr-overlay')
+  });
+  clearInterval(addrTimer);
+  navigator.mediaDevices.getUserMedia = origGum;
+
+
+  // 4. 权限拒绝：错误卡片 + 相册降级入口
+  navigator.mediaDevices.getUserMedia = async () => {
+    const e = new Error('denied');
+    e.name = 'NotAllowedError';
+    throw e;
+  };
+  const permPromise = PrivateKeyQr.openCamera({ deriveAddress: derive });
+  await sleep(350);
+  const permOverlay = !!document.querySelector('.pkqr-error');
+  const albumBtnEl = document.querySelector('.pkqr-error .pkqr-btn.primary');
+  const permAlbumVisible = !!(albumBtnEl && !albumBtnEl.hidden);
+  PrivateKeyQr.close();
+  const perm = await Promise.race([permPromise, timeout(2000, { ok: false, reason: 'timeout' })]);
+  log('permission', {
+    overlay: permOverlay,
+    albumVisible: permAlbumVisible,
+    ok: perm.ok,
+    reason: perm.reason,
+    overlayGone: !document.querySelector('.pkqr-overlay')
+  });
+
+  // 5. 相册：拦截 file input 的 click，塞一张二维码 PNG
+  navigator.mediaDevices.getUserMedia = origGum;
+  const origClick = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () {
+    if (this.type === 'file') {
+      const input = this;
+      qrCanvas.toBlob(function (blob) {
+        const file = new File([blob], 'qr.png', { type: 'image/png' });
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }, 'image/png');
+      return;
+    }
+    return origClick.call(this);
+  };
+  const album = await Promise.race([
+    PrivateKeyQr.openAlbum({ deriveAddress: derive }),
+    timeout(5000, { ok: false, reason: 'timeout' })
+  ]);
+  HTMLInputElement.prototype.click = origClick;
+  log('album', {
+    ok: album.ok,
+    len: album.privateKey && album.privateKey.length,
+    addressMatch: album.address === wallet.address,
+    source: album.source,
+    reason: album.reason || ''
+  });
+
+  $('out').textContent = JSON.stringify(out, null, 2);
+  window.__qrModuleTest = out;
+})().catch(function (e) {
+  document.getElementById('out').textContent = JSON.stringify({ fatal: String(e && e.stack || e) }, null, 2);
+});
+</script>
+</body>
+</html>

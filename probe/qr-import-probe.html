@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>私钥二维码导入 · 可行性探针</title>
+<style>
+body{font:14px/1.5 -apple-system,"PingFang SC",sans-serif;margin:16px;color:#111}
+h1{font-size:18px} .row{margin:8px 0} pre{background:#0f1322;color:#c8d3ff;padding:12px;border-radius:10px;white-space:pre-wrap;font:12px/1.5 ui-monospace,Menlo,monospace}
+canvas{margin:4px;border:1px solid #ddd;vertical-align:top;max-width:100%}
+</style>
+</head>
+<body>
+<h1>私钥二维码导入 · 可行性探针</h1>
+<div class="row" id="env">env…</div>
+<div class="row" id="summary">running…</div>
+<pre id="out"></pre>
+<div id="canvases"></div>
+
+<script src="../vendor/qrcode-generator.js"></script>
+<script src="../vendor/jsQR.js"></script>
+<script>
+(function(){
+  const PK = '4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318';
+  const PK0X = '0x' + PK;
+  const PKJSON = JSON.stringify({privateKey: '0x' + PK, address: '0x0000000000000000000000000000000000000000'});
+
+  const results = [];
+  function report(name, pass, detail){
+    results.push({name, pass, detail});
+    document.getElementById('out').textContent = JSON.stringify(results, null, 1);
+    const ok = results.filter(r=>r.pass).length;
+    document.getElementById('summary').textContent = ok + '/' + results.length + ' passed';
+    document.title = 'PROBE ' + ok + '/' + results.length;
+  }
+
+  function qrDataURL(text, cellSize){
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    return q.createDataURL(cellSize || 6, 4);
+  }
+  function loadImg(src){
+    return new Promise((res, rej) => { const im = new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=src; });
+  }
+  function decodeCanvas(cv){
+    const ctx = cv.getContext('2d', {willReadFrequently:true});
+    const d = ctx.getImageData(0, 0, cv.width, cv.height);
+    return jsQR(d.data, cv.width, cv.height, {inversionAttempts:'dontInvert'});
+  }
+  function mkCanvas(w, h){
+    const cv = document.createElement('canvas'); cv.width=w; cv.height=h;
+    document.getElementById('canvases').appendChild(cv);
+    return cv;
+  }
+
+  // 把二维码渲染进画布，可加缩放/旋转/模糊/亮度/噪声，模拟相机帧或截图
+  async function render(opts){
+    const url = qrDataURL(opts.text, 6);
+    const im = await loadImg(url);
+    const size = opts.canvasSize || 640;
+    const cv = mkCanvas(size, size);
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = opts.bg || '#fff';
+    ctx.fillRect(0,0,size,size);
+    const qrSide = opts.qrSide || Math.round(size * 0.62);
+    ctx.save();
+    ctx.translate(size/2, size/2);
+    if (opts.rotate) ctx.rotate(opts.rotate * Math.PI / 180);
+    if (opts.blur) ctx.filter = 'blur(' + opts.blur + 'px)';
+    if (opts.brightness) ctx.filter = (ctx.filter==='none'?'':ctx.filter+' ') + 'brightness(' + opts.brightness + ')';
+    ctx.drawImage(im, -qrSide/2, -qrSide/2, qrSide, qrSide);
+    ctx.restore();
+    if (opts.noise) {
+      const id = ctx.getImageData(0,0,size,size), px = id.data;
+      for (let i=0;i<px.length;i+=4){ const n=(Math.random()-0.5)*opts.noise*255; px[i]+=n; px[i+1]+=n; px[i+2]+=n; }
+      ctx.putImageData(id,0,0);
+    }
+    return cv;
+  }
+
+  async function run(){
+    document.getElementById('env').textContent =
+      'isSecureContext=' + window.isSecureContext +
+      ' · mediaDevices=' + !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) +
+      ' · BarcodeDetector=' + ('BarcodeDetector' in window) +
+      ' · UA=' + navigator.userAgent;
+
+    const cases = [
+      ['raw64 / 640px / qr62%',      {text: PK,    qrSide: 400},                 PK],
+      ['0x+64 / 640px',             {text: PK0X,  qrSide: 400},                 PK0X],
+      ['json-wrapper / 640px',      {text: PKJSON, qrSide: 400},                PKJSON],
+      ['screenshot 750 / qr 280',   {text: PK,    canvasSize: 750, qrSide: 280}, PK],
+      ['screenshot 750 / qr 200',   {text: PK,    canvasSize: 750, qrSide: 200}, PK],
+      ['camera-ish blur1.2',        {text: PK,    qrSide: 400, blur: 1.2},       PK],
+      ['rotate 8deg',               {text: PK,    qrSide: 400, rotate: 8},       PK],
+      ['rotate 20deg',              {text: PK,    qrSide: 400, rotate: 20},      PK],
+      ['brightness .75',            {text: PK,    qrSide: 400, brightness: .75}, PK],
+      ['noise 0.12',                {text: PK,    qrSide: 400, noise: .12},      PK],
+      ['small qr 150',              {text: PK,    qrSide: 150},                  PK],
+    ];
+    for (const [name, opts, expect] of cases){
+      try {
+        const cv = await render(opts);
+        const t0 = performance.now();
+        const code = decodeCanvas(cv);
+        const ms = Math.round(performance.now()-t0);
+        if (!code) { report(name, false, 'not decoded'); continue; }
+        report(name, code.data === expect, 'decoded in ' + ms + 'ms · len=' + code.data.length + (code.data===expect?'':' · mismatch'));
+      } catch(e){ report(name, false, 'error: ' + e.message); }
+    }
+    const env = {secure: window.isSecureContext, media: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)};
+    report('ENV isSecureContext', env.secure, 'getUserMedia=' + env.media);
+  }
+  run();
+})();
+</script>
+</body>
+</html>

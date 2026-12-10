@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f1faf6">
+<title>私钥二维码扫码导入 · 可行性报告</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* 报告页局部样式：沿用主页 mint / plum / cream 色系与白卡层次，不引入第二套配色 */
+.w{padding-bottom:32px}
+.rep-lead{margin:8px 0 0;font-size:12px;line-height:1.7;color:#6b6f85}
+.rep-lead code{font-family:var(--mono);font-size:11px;background:#f4f2fb;padding:1px 4px;border-radius:5px}
+.step{display:flex;align-items:flex-start;gap:11px;padding:9px 10px;border-radius:12px}
+.step+.step{box-shadow:inset 0 1px 0 #f2f1f8}
+.step .sn{flex:none;width:20px;height:20px;border-radius:50%;background:#eef7f2;color:#0b8a64;
+  font:700 10.5px/20px var(--mono);text-align:center;margin-top:1px}
+.step .stx{flex:1;min-width:0;font-size:12px;line-height:1.6;color:#4a4670}
+.step .stx b{display:block;font-size:12.5px;color:#101520;margin-bottom:1px}
+.step .stx small{display:block;font-size:11px;line-height:1.5;color:#8b91a0}
+.card h4{margin:10px 10px 2px;font-size:12px;font-weight:700;color:#54487d}
+.tagrow{display:flex;flex-wrap:wrap;gap:5px;padding:4px 10px 9px}
+.cta.rep{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;text-decoration:none;
+  margin-top:14px;padding:15px 14px;font-size:14px}
+.cta.rep small{display:block;font-size:11px;font-weight:500;opacity:.85}
+.repsec{border-radius:22px;padding:7px;margin:0 0 2px}
+.repsec.mint{background:linear-gradient(160deg,#e2f8ee,#eef7f1);box-shadow:0 20px 44px -34px rgba(24,80,52,.25)}
+.repsec.plum{background:linear-gradient(160deg,#e9e3ff,#f4f1ff);box-shadow:0 20px 44px -34px rgba(60,40,160,.22)}
+.repsec.cream{background:linear-gradient(160deg,#fff6e0,#fdf1e0);box-shadow:0 20px 44px -34px rgba(150,110,40,.2)}
+.repsec .plans{margin:0}
+.note{margin:18px 0 4px}
+.planrow > span:first-child{flex:1 1 auto;min-width:0}
+.planrow > span:last-child{flex:0 1 auto;max-width:64%;text-align:right;word-break:normal;overflow-wrap:anywhere}
+.planrow .cellr{flex:none;margin-left:auto;padding-left:10px}
+.kv{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;font-size:12px;line-height:1.6;color:#4a4670}
+.kv b{flex:none;color:#211b45;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:4px 6px 2px}
+.tile{background:#fff;border-radius:14px;padding:10px 10px 9px;box-shadow:0 8px 20px -16px rgba(40,30,90,.25)}
+.tile em{display:block;font-style:normal;font-size:10.5px;color:#8b91a0;margin-bottom:3px}
+.tile b{display:block;font-size:16px;font-weight:800;color:#101520;font-family:var(--mono);letter-spacing:-.3px}
+.tile small{display:block;font-size:10px;color:#9aa0ae;margin-top:2px;line-height:1.4}
+@media (max-width:360px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="w">
+  <header>
+    <div class="mk" aria-hidden="true"></div>
+    <div class="hbt">
+      <div class="hb">Web3-Powered DeFi</div>
+      <div class="hsub">ANUBIS · 私钥二维码扫码 · 可行性报告</div>
+    </div>
+    <div class="sp"></div>
+    <button class="wb on" type="button" title="本地探针已验证解码与环境"><i class="dot"></i>已验证</button>
+  </header>
+
+  <main class="main">
+
+    <!-- 方案更新 -->
+    <section class="repsec mint" style="margin-top:10px">
+      <div class="plans">
+        <div class="ph"><span>方案更新</span><em>2026-12-10</em></div>
+        <div class="rep-lead" style="padding:0 10px 8px">
+          主路径已改为「全屏相机自动识别」：一次点击、对准即回填，不按快门。
+          系统相机拍照保留为 HTTP / 权限失败时的降级入口。
+          <a href="qr-live-plan.html">看优化版 →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 结论 -->
+    <section class="repsec mint">
+      <div class="plans">
+        <div class="ph"><span>结论</span><em>可以直调系统相机</em></div>
+        <div class="rep-lead" style="padding:0 10px 4px">
+          不用在网页里放取景框。用 <code>&lt;input type="file" accept="image/*" capture="environment"&gt;</code>
+          点一下就跳到<b>系统相机</b>，拍完自动回到本页，jsQR 在本地解码。
+          没有 <code>getUserMedia</code>、没有页面权限弹窗、没有视频小框，<b>HTTP 地址也能用</b>。
+          <br><br>
+          实测解码 11 种截图场景全部成功，整张 750×1334 截图解码 <b>56ms</b>。
+          剩下的硬约束只有一个：<b>TP 二维码在同一部手机上，本机相机拍不到自己的屏幕</b>，
+          所以同机场景仍用「TP 截图 → 从相册选图」。
+        </div>
+        <div class="tagrow">
+          <span class="chipst ok">系统相机直调</span>
+          <span class="chipst ok">无网页取景框</span>
+          <span class="chipst ok">浏览器本地解码</span>
+          <span class="chipst ok">不上传 · 不落盘</span>
+          <span class="chipst ok">HTTP 也能用</span>
+          <span class="chipst warn">同机用相册</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 两条入口 -->
+    <section class="repsec cream">
+      <div class="plans">
+        <div class="ph"><span>两条入口</span><em>共用一套解码</em></div>
+        <div class="step"><span class="sn">A</span><div class="stx"><b>系统相机 · 跨设备推荐</b>TP 在另一台手机 / 电脑屏幕时：点「调用系统相机」→ 拍二维码 → 回到本页 → 解码填入。</div></div>
+        <div class="step"><span class="sn">B</span><div class="stx"><b>从相册选图 · 同机推荐</b>TP 和本页在同一部手机：TP 里打开私钥二维码 → 截图 → 回页面选图 → 解码填入。</div></div>
+        <div class="fine">两个入口都是 <code>&lt;input type="file"&gt;</code>，只是一个带 <code>capture</code> 直接开系统相机，一个不带、走相册。解码与解析代码完全复用。</div>
+      </div>
+    </section>
+
+    <!-- 为什么不用网页取景框 -->
+    <section class="repsec plum">
+      <div class="plans">
+        <div class="ph"><span>为什么不用网页取景框</span><em>getUserMedia 的三个代价</em></div>
+        <div class="planrow"><span>必须 HTTPS</span><span class="cellr"><span class="chipst warn">局域网 HTTP 不可用</span></span></div>
+        <div class="planrow"><span>要自己处理权限 / 拒绝 / 占用</span><span class="cellr"><span class="chipst warn">多一套状态</span></span></div>
+        <div class="planrow"><span>页面里多一个 video 小框或遮罩</span><span class="cellr"><span class="chipst warn">体验不如系统相机</span></span></div>
+        <div class="planrow"><span>系统相机（file input capture）· 无需 HTTPS</span><span class="cellr"><span class="chipst ok">系统 UI</span></span></div>
+        <div class="fine">iOS Safari 也没有 BarcodeDetector，网页实时扫码最终还是得用 jsQR 抽帧；既如此，直接用系统相机拍一张更简单、更稳。</div>
+      </div>
+    </section>
+
+    <!-- 已验证数据 -->
+    <section class="repsec">
+      <div class="plans">
+        <div class="ph"><span>已验证数据</span><em>本机 WebKit 探针 · 2026-12-10</em></div>
+        <div class="two" style="padding:4px 6px 0">
+          <div class="tile"><em>解码成功率</em><b>11 / 11</b><small>raw / 0x / JSON / 旋转 / 模糊 / 噪声 / 低亮度</small></div>
+          <div class="tile"><em>整张截图解码</em><b>56 ms</b><small>750×1334 手机截图</small></div>
+          <div class="tile"><em>相机帧解码参考</em><b>9–82 ms</b><small>640px 抽帧；本方案拍静态图，不再抽帧</small></div>
+          <div class="tile"><em>系统相机入口</em><b>标准能力</b><small>iOS Safari / Android Chrome 均实现 capture</small></div>
+        </div>
+        <div class="planrow"><span>系统相机（file input + capture）</span><span class="cellr"><span class="chipst ok">无需 HTTPS</span></span></div>
+        <div class="planrow"><span>网页实时取景（getUserMedia）</span><span class="cellr"><span class="chipst bad">仅 HTTPS</span></span></div>
+        <div class="planrow"><span>iOS BarcodeDetector</span><span class="cellr"><span class="chipst bad">不支持 · 用 jsQR</span></span></div>
+        <div class="fine">真机首次点「调用系统相机」会由系统弹一次相机权限，允许即可；页面本身不请求摄像头。</div>
+      </div>
+    </section>
+
+    <!-- 解析兼容 -->
+    <section class="repsec plum">
+      <div class="plans">
+        <div class="ph"><span>二维码内容兼容</span><em>能读私钥，也能拦住误扫</em></div>
+        <div class="planrow"><span>裸 64 位十六进制</span><span class="cellr"><span class="chipst ok">接受</span></span></div>
+        <div class="planrow"><span>0x + 64 位</span><span class="cellr"><span class="chipst ok">接受</span></span></div>
+        <div class="planrow"><span>JSON 包装（privateKey 等字段）</span><span class="cellr"><span class="chipst ok">接受</span></span></div>
+        <div class="planrow"><span>keystore 加密 JSON</span><span class="cellr"><span class="chipst bad">拒绝 · 提示</span></span></div>
+        <div class="planrow"><span>助记词 / 钱包地址</span><span class="cellr"><span class="chipst bad">拒绝 · 提示</span></span></div>
+        <div class="fine">TP 私钥二维码内容大概率就是裸 64 位；解析器先按四种格式兼容，拿到真机截图后再校准。</div>
+      </div>
+    </section>
+
+    <!-- 交互流程 -->
+    <section class="repsec">
+      <div class="plans">
+        <div class="ph"><span>交互流程</span><em>替换现有「只有输入框」</em></div>
+        <div class="step"><span class="sn">1</span><div class="stx"><b>点「调用系统相机」</b>输入框下新增按钮；系统相机全屏打开，页面里没有取景框。</div></div>
+        <div class="step"><span class="sn">2</span><div class="stx"><b>拍二维码</b>把二维码放满取景框，按快门；系统确认后自动回到本页。</div></div>
+        <div class="step"><span class="sn">3</span><div class="stx"><b>本地解码</b>jsQR 在浏览器内读这张照片，图片不出设备。</div></div>
+        <div class="step"><span class="sn">4</span><div class="stx"><b>校验 + 预览</b>只接受私钥；打码显示，并用 ethers 派生地址供你核对。</div></div>
+        <div class="step"><span class="sn">5</span><div class="stx"><b>填入待确认</b>写进私钥框，<b>不自动导入，</b>你核对地址后按原流程点「添加」。</div></div>
+        <div class="fine">同机场景点「从相册选图」，后续 3–5 步完全一样。</div>
+      </div>
+    </section>
+
+    <!-- 改造清单 -->
+    <section class="repsec cream">
+      <div class="plans">
+        <div class="ph"><span>改造清单</span><em>新增 1 个文件，小改 4 个</em></div>
+        <div class="planrow"><span>新增 js/qrscan.js</span><span>两个 file input / 解码 / 解析 / 预览</span></div>
+        <div class="planrow"><span>index.html</span><span>两个按钮 + 两个隐藏 input + 预览卡片</span></div>
+        <div class="planrow"><span>style.css</span><span>按钮 / 预览卡片（没有 video 浮层）</span></div>
+        <div class="planrow"><span>js/app.js</span><span>扫码结果填入 pk，走原有 normalizeKey / addWallet</span></div>
+        <div class="planrow"><span>tests/qr.test.js</span><span>解析器 8 个用例</span></div>
+        <div class="planrow"><span>不用动</span><span>core / chain / relay / store / batch</span></div>
+        <div class="fine">vendor/jsQR.js 已在项目里（256KB）；不需要 getUserMedia，也不需要相机权限状态机。</div>
+      </div>
+    </section>
+
+    <!-- 风险 -->
+    <section class="repsec plum">
+      <div class="plans">
+        <div class="ph"><span>风险</span><em>按等级</em></div>
+        <div class="planrow"><span><span class="chipst bad">高</span> 同机 TP 二维码扫不到</span><span>相册为主路径 + 明确提示</span></div>
+        <div class="planrow"><span><span class="chipst warn">中</span> 个别内置浏览器忽略 capture</span><span>退化成文件选择，仍可拍照/选图</span></div>
+        <div class="planrow"><span><span class="chipst warn">中</span> 屏幕摩尔纹 / 拍糊 / 反光</span><span>提示重拍；解码失败给出原因</span></div>
+        <div class="planrow"><span><span class="chipst warn">中</span> TP 二维码格式待真机确认</span><span>四种格式兼容，拿到截图再校准</span></div>
+        <div class="planrow"><span><span class="chipst ok">低</span> 大图解码耗时</span><span>长边缩到 2000 再解码，失败按原图重试</span></div>
+        <div class="planrow"><span><span class="chipst ok">低</span> 误扫成别的二维码</span><span>只接受私钥格式，明确报错不填</span></div>
+      </div>
+    </section>
+
+    <!-- 安全 -->
+    <section class="repsec mint">
+      <div class="plans">
+        <div class="ph"><span>安全边界</span><em>不扩大私钥暴露面</em></div>
+        <div class="planrow"><span>上传 / 落盘 / localStorage</span><span>全部不涉及</span></div>
+        <div class="planrow"><span>系统相机照片</span><span>只在内存解码，页面不写相册</span></div>
+        <div class="planrow"><span>页面相机权限</span><span>不请求 getUserMedia，由系统相机管理</span></div>
+        <div class="planrow"><span>导入动作</span><span>不自动，必须用户核对后点「添加」</span></div>
+        <div class="fine">现有私钥只存内存的策略不变；扫码只是把「手输」换成「读一张图」。</div>
+      </div>
+    </section>
+
+    <!-- 排期 -->
+    <section class="repsec cream">
+      <div class="plans">
+        <div class="ph"><span>实施排期</span><em>先做相册主路径</em></div>
+        <div class="step"><span class="sn">P1</span><div class="stx"><b>解析器 + 相册选图 + 输入框按钮 · 0.5 天</b><small>同机主路径先跑通，不依赖相机。</small></div></div>
+        <div class="step"><span class="sn">P2</span><div class="stx"><b>系统相机 + iOS / Android 实拍 · 0.5 天</b><small>capture 入口、图片解码、失败文案。</small></div></div>
+        <div class="step"><span class="sn">P3</span><div class="stx"><b>真机校准 + 发布 + README · 半天</b><small>用一张 TP 真截图校准格式，部署 Pages。</small></div></div>
+        <div class="fine">总计约 1–1.5 天；核心逻辑不碰签名/广播，回滚只需撤掉入口。</div>
+      </div>
+    </section>
+
+    <a class="cta rep" href="probe/qr-import-test.html">
+      打开手机实测页<small>系统相机 + 相册 · 本地解码、打码预览、派生地址核对</small>
+    </a>
+    <a class="cta rep" href="probe/qr-import-test.html?qr=1" style="background:#fff6e0;color:#7a5200;box-shadow:none">
+      在电脑上打开测试二维码<small>自动展开测试私钥二维码，手机用系统相机拍屏幕</small>
+    </a>
+
+    <p class="note">报告更新于 2026-12-10 · 技术细节见 docs/qr-key-import-plan.md<br>
+    系统相机在局域网 HTTP 地址也能用；网页实时取景（getUserMedia）才需要 HTTPS。</p>
+  </main>
+</div>
+
+</body>
+</html>

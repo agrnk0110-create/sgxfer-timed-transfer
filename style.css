@@ -918,3 +918,7 @@ body.has-batch{overflow:hidden}
 .keepl input{width:16px;height:16px;accent-color:#0b8459;flex:none}
 .bsbtns{display:flex;gap:8px;margin-top:10px}
 .bsbtns .ghostbtn{flex:1}
+
+/* 私钥二维码扫码：输入框下方两个小按钮 */
+.qrrow{display:flex;gap:8px;margin-top:8px}
+.qrrow .ghostbtn{flex:1;width:auto;height:36px;font-size:11.5px;border-radius:10px}

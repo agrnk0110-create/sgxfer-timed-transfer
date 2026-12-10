@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模拟 TP 私钥二维码截图</title>
+<style>
+html,body{margin:0;background:#fff;font:14px/1.5 -apple-system,"PingFang SC",sans-serif;color:#111}
+.wrap{width:750px;height:1334px;box-sizing:border-box;padding:120px 40px 0;text-align:center;background:#fff}
+h1{font-size:34px;margin:0 0 8px}
+p{color:#666;font-size:26px;margin:0 0 60px}
+#qr{width:280px;height:280px;display:block;margin:0 auto}
+.tip{margin-top:60px;font-size:24px;color:#888}
+</style></head>
+<body>
+<div class="wrap">
+  <h1>钱包私钥</h1>
+  <p>请勿截图或分享给他人</p>
+  <img id="qr" alt="qr">
+  <div class="tip">TokenPocket · 仅供测试</div>
+</div>
+<script src="../vendor/qrcode-generator.js"></script>
+<script>
+const PK='4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318';
+const q=qrcode(0,'M'); q.addData(PK); q.make();
+document.getElementById('qr').src=q.createDataURL(8,4);
+</script>
+</body></html>
