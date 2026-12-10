@@ -1,111 +1,95 @@
-# 定时转账 · TP 钱包授权签名 接入规划
+# 定时转账 · TP 钱包授权签名 接入规划（v2 · 实机验证后修订）
 
-> 目标：页面不再粘贴私钥，改用手机 TokenPocket（TP）里的钱包给交易签名，签名结果（raw）照旧交给中继定时广播。
-> 关联文档：TP 官方 DeepLink [deeplink.md](https://help.tokenpocket.pro/developer-cn/mobile-wallet/deeplink.md)、[tp-wallet-sdk](https://github.com/TP-Lab/tp-wallet-sdk)、WalletConnect [官方文档](https://docs.walletconnect.com/)。
+> 目标：页面不再粘贴私钥，改用手机 TokenPocket（TP）里的钱包给交易签名。
+> 状态：P0 实机验证已完成（2026-12-10）。原方案「TP DApp 浏览器 `eth_signTransaction` 预签名」**不可行**，现改为「到点签名」模式；私钥模式保留给无人值守场景。
+> 关联：TP 官方 [RPC API](https://help.tokenpocket.pro/developer-cn/extension-wallet/api-reference/rpc-api.md)、[DeepLink](https://help.tokenpocket.pro/developer-cn/mobile-wallet/deeplink.md)、[WalletConnect](https://help.tokenpocket.pro/developer-cn/wallet-connect.md)。
 
-## 0. 一句话结论
+## 0. 一句话结论（v2）
 
-**首选：TP 的 DApp 浏览器作为入口（`tpdapp://` 打开页面），页面用 TP 注入的 `window.ethereum` 调 `eth_signTransaction` 签名。** 该方案不改中继协议、不改 nonce 顺序逻辑、零第三方依赖，与现有代码贴合度最高；代价是用户必须从 TP 钱包里打开页面，且每笔交易需在 TP 里确认一次（指纹/密码）。备选：DeepLink（适合系统浏览器入口，但要加一个公网回调端点）；WalletConnect v2 排第三（TP 对自定义 EVM 链的 WC v2 支持待实机验证）。
+**TP 能签能发，但不能「只签不发」。** 实机验证：TP DApp 浏览器里 `eth_signTransaction` 在 ANUBIS 6714 和 Ethereum 主网均报 `unknown account`（参数变体 A/B/C/D 全试过）；`eth_sendTransaction` 在 ANUBIS 上正常（0 值测试交易已上链，账户 nonce 0→1）。DeepLink `pushTransaction` 同样是签完即广播；TP WalletConnect 官方仅支持 Ethereum/Solana，不含 6714。
+⇒ 「预签名 raw + 中继到点广播」在 TP 上走不通。**改为：计划到点 → 提醒 → 用户点开 → TP 确认 → 直接广播**（私钥仍零接触，但要到点在线）。
 
-## 1. 现状与改造面（已核实代码）
+## 1. 实机验证结果（2026-12-10 · TP DApp 浏览器 · ANUBIS 6714）
 
-- 签名唯一入口：`js/chain.js` 的 `signTransfer` / `signTokenTransfer`（ethers `Wallet.signTransaction`，产物 `{raw, hash, from}`）。
-- 产物用途：`raw` 存 localStorage 的计划里 → 交中继 `POST /v1/tasks`（`items[].raw`）→ 中继到点广播。**中继只收已签名 raw，不关心谁签的**，所以换签名者是纯前端替换。
-- 计划调度逻辑全在 `js/core.js`（nonce 顺序、金额预留、`idempotencyKey`），**与签名方式无关，不用动**。
-- 钱包模型：`js/app.js` 的 `S.wallets[]` 存 `{address, pk, ...}`；`pk` 是唯一致命字段——TP 模式下这个字段不再存在，改为"已连接的钱包地址 + 签名走 provider"。
+| 步骤 | 结果 |
+| --- | --- |
+| 注入 window.ethereum（isTokenPocket:true） | ✅ |
+| wallet_addEthereumChain(0x1a3a, gasDAI, rpc.anubispace.org) | ✅ 返回 null |
+| eth_requestAccounts | ✅ `0x2d9cc234921c4b8a2635b9fcf39708321b47dc23` |
+| eth_signTransaction · A 原样（含 chainId） | ❌ `unknown account` |
+| eth_signTransaction · B 去掉 chainId | ❌ `unknown account` |
+| eth_signTransaction · C checksum 地址 | ❌ `unknown account` |
+| eth_signTransaction · D checksum + 无 chainId | ❌ `unknown account` |
+| eth_signTransaction · 主网对照（chainId 0x1） | ❌ `unknown account` |
+| personal_sign | ✅（唯一一次失败是用户误点拒绝） |
+| eth_sendTransaction（0 值自转，6714） | ✅ 已上链，nonce 0→1 |
 
-改造落点（后文第 6 节）：
+结论：`unknown account` 与参数、与链无关——TP DApp 浏览器的 `eth_signTransaction` 整体不可用（TP 官方 DApp RPC 支持列表只有 `eth_sendTransaction`/`eth_sign` 等，没有 `eth_signTransaction`；请求被转给 RPC 节点，节点没有私钥，故报 unknown account）。
+
+## 2. 五条路线对比（更新）
+
+| 方案 | 能只签不发 | 自定义链 6714 | 结论 |
+| --- | --- | --- | --- |
+| ① DApp 浏览器 `eth_signTransaction` | ❌ | ❌ | 不可行（已实机证伪） |
+| ② DeepLink `pushTransaction` | ❌ 签+发 | 需公网回调端点；nonce 不自控 | 仅「到点签名」可用 |
+| ③ WalletConnect v2 | 待验证 | ❌ TP 官方仅 Ethereum/Solana | 不做 |
+| ④ 到点签名（`eth_sendTransaction`） | —（直接发） | ✅ 已实机验证 | **推荐** |
+| ⑤ 私钥模式（现状） | ✅ 可预签名 | ✅ | 保留（无人值守定时广播） |
+
+## 3. 新方案：到点签名（TP 模式）
+
+1. 新建计划：只存 `{to, amountWei, targetTs, gasPrice}`，**不再预存 raw**。
+2. 页面本地 tick 到点 → 计划卡变「待签名」并提醒（页面开着时；也可用浏览器通知）。
+3. 用户点「用 TP 签名并发送」→ `eth_sendTransaction({from, to: DAI 合约, data: transfer(...), gas: 65000, gasPrice})`；
+   nonce 由 TP 自动取（同一时刻只发一笔，避免与页面 nonce 预排冲突）。
+4. TP 弹原生确认（收款方/金额/手续费）→ 用户指纹 → TP 广播 → 返回 tx hash。
+5. 页面回填计划（txHash，state=pending/success）→ 轮询 RPC 确认。
+
+中继的角色：TP 模式不再需要中继（TP 直接广播）；私钥模式继续用中继「到点广播」，保持无人值守。
+
+## 4. 改造落点（TP 模式）
+
 | 文件 | 改动 |
 | --- | --- |
-| 新增 `js/tp.js` | TP provider 连接（`eth_requestAccounts`）、`wallet_addEthereumChain`（ANUBIS 6714）、`eth_signTransaction` 封装、事件（chain/accounts 变化） |
-| `js/chain.js` | `signTokenTransfer` 增加"签名者抽象"：有 provider 走 TP，否则走原私钥分支（探针/降级） |
-| `js/app.js` | 钱包入口新增"连接 TokenPocket"；签名路径分流；TP 连接状态展示、断连处理 |
-| `js/batch.js` | 批量签名循环改为逐笔 `eth_signTransaction`（每笔一次 TP 确认） |
-| `index.html` / `style.css` | 连接按钮、状态徽标、引导文案（去 TP 添加网络） |
+| 新增 `js/tp.js` | provider 连接、`wallet_addEthereumChain`、`eth_sendTransaction` 封装、事件 |
+| `js/app.js` | 钱包入口「连接 TokenPocket」；计划执行改为「到点 → 签名并发送」；TP 模式不存 raw |
+| `js/batch.js` | 批量改逐笔 `eth_sendTransaction`（每笔一次确认），显示「第 i/N 笔」 |
+| `js/chain.js` | 保留私钥签名分支；新增「只发不签」通道（签名在 TP 内完成） |
+| `index.html` / `style.css` | 连接按钮、TP 状态徽标、到点提醒文案 |
 
-## 2. TP 提供的三种接入方式（核实自官方文档）
+`js/core.js` 的金额预留/校验/幂等逻辑不动；TP 模式下 nonce 不预排，由 TP 管理。
 
-### 2.1 TP DApp 浏览器（推荐）
+## 5. 安全模型（v2）
 
-- 用户在 TP 里用 DApp 浏览器打开页面（`tpdapp://open?params={"url":...}` 可拉起；页面部署在 Cloudflare Pages，HTTPS）。
-- TP 会向页面注入 EIP-1193 provider（`window.ethereum`），兼容 MetaMask 扩展协议。
-- 流程：`eth_requestAccounts`（弹授权窗）→ 读余额/nonce（照旧走 RPC）→ `eth_signTransaction({from,to,value,data,gas,gasPrice,nonce,chainId})`（TP 弹确认，显示收款方/金额）→ 返回 `rawTransaction`（rlp hex）→ 存 localStorage + 交中继，**后续不需要 TP 在线**。
-- 关键优点：nonce/gasPrice/gasLimit/chainId **全部由页面显式指定**，与现有 `core.js` 的 nonce 顺序管理的契约完全一致；无回调服务器需求；raw 只签名不上链（`eth_signTransaction` 不广播）。
-- 私钥零接触：页面全程只拿到地址和签名结果，私钥留在 TP 本地。
+- 私钥：永不出 TP；页面只见地址 + tx hash。
+- 签名：TP 原生确认窗展示收款方/金额/手续费，用户可与页面核对短地址后再确认。
+- 到点签名不经过中继：少一个信任点；代价是必须到点在线。
+- 私钥模式风险不变（页面内存短暂持有私钥，raw 存 localStorage 交中继）。
 
-### 2.2 DeepLink（`tpoutside://`，备选，适合"系统浏览器扫码/点链接"入口）
+## 6. 排期（v2）
 
-- 页面在手机**系统**浏览器里，用 `<a href="tpoutside://pull.activity?param=encodeURIComponent(json)">` 拉起 TP，`action: "pushTransaction"`，`txData` 是 JSON 字符串（from/to/data/gas/gasPrice/chainId…）。
-- 需要 **公网可访问的 callbackUrl** 接收签名结果（TP 完成操作后 POST 回结果；H5 无法像原生 App 收回调）。可选托管：自建 Cloudflare Worker（Worker + KV 暂存，页面轮询取结果）、或找中继管理员在中继上加一个回调端点。
-- 待验证：DeepLink 的 `txData` 是否接受显式 `nonce`（官方示例没有 nonce 字段；若 TP 自己取 nonce，会与页面维护的 nonce 顺序冲突，批量/多预约场景会乱）。
+- **P0 实机验证** ✅ 已完成（2026-12-10，探针 v2，6 项证据见第 1 节）
+- **P1 单笔到点签名**（1 天）：`tp.js` + 连接 UI + `eth_sendTransaction` + 计划状态回填 + 到点提醒
+- **P2 批量逐笔**（1 天）：批量子单逐笔确认 + 进度「第 i/N 笔」
+- **P3 打磨发布**（1 天）：引导/错误文案（拒绝、网络未加、超时）、README 与部署同步
 
-### 2.3 WalletConnect v2（标准但依赖多，排第三）
-
-- 需要 WalletConnect 项目 ID（cloud.walletconnect.com 注册）+ WC relay 服务器；页面 + `@walletconnect/web3wallet` 之类库（静态资源要多一个 vendor）。
-- TP 官方文档列的 WC v2 支持网络是 **ethereum / solana**，ANUBIS（chainId 6714）这类自定义 EVM 链是否走通 WC v2 **必须实机验证**；TP 也需用户预先添加自定义网络。
-- 收益：相比 2.1 没有本场景需要的额外能力，多两个外部依赖，仅在"未来要兼容 MetaMask/OKX 等多钱包"时再考虑。
-
-## 3. 架构决策记录
-
-1. **签名器抽象**：`chain.js` 里 `signTokenTransfer(opts)` 改为内部选择"签名者"——
-   `TP.signTransaction(fullTx)`（provider 签名）或 `Wallet.signTransaction(tx)`（私钥签名，保留给探针/降级/批量大量笔）。对外契约 `{raw, hash, from}` 不变，`core.js` 与中继完全无感。
-2. **nonce 归属**：TP 模式的 nonce 必须由页面显式指定（2.1 天然支持；2.2 待验证）。这是选 2.1 而非 2.2 的技术理由之一。
-3. **私钥双轨**：TP 模式下 `S.wallets[i].pk` 为空，UI 标"TP 链接"。连接只存地址；刷新后 provider 重新 `eth_requestAccounts`（TP 记住授权站点，一般免二次确认）。
-4. **网络引导**：首次连接先 `wallet_addEthereumChain({chainId:'0x1a3a', chainName:'ANUBIS', nativeCurrency:{name:'gasDAI',symbol:'gasDAI',decimals:18}, rpcUrls:['https://rpc.anubispace.org'], blockExplorerUrls:['https://browser.anubispace.org']})`；失败（TP DApp 浏览器不支持 EIP-3085 时）给图文引导手动添加。
-5. **批量 UX 如实告知**：N 笔 = N 次 TP 确认（指纹）。TP 模式下批量建议 ≤10 笔，页面显示"第 i/N 笔 · 收款 xx… · 金额"；大批量仍建议私钥模式（一次性签完）。
-6. **降级链**：TP 未检测到（系统浏览器直接打开）→ 提示"用 TP 打开"按钮（`tpdapp://open` 或复制链接），并保留私钥模式作为兜底（README 已说明私钥不落盘）。
-
-## 4. 交互时序（TP 模式 · 单笔）
-
-```
-用户: TP DApp 浏览器打开页面
-页面: 检测 window.ethereum → 未连接则点「连接 TokenPocket」
-      eth_requestAccounts() → TP 弹授权 → 返回地址
-页面: 读余额/DAI/nonce（照旧 RPC）→ 校验金额/gas → 算 nonce（core.js）
-用户: 填收款/金额/到点时间 → 点「签名并交给中继」
-页面: eth_signTransaction({from,to:DAI合约,value:0,data:transfer(to,amount),
-      gas:65000,gasPrice,nonce,chainId:6714})
-TP:   弹确认（显示收款地址/金额/gasDAI 手续费）→ 用户指纹
-页面: 拿到 rawTransaction → 存计划(localStorage) → POST /v1/tasks → 轮询结果（照旧）
-```
-
-## 5. 安全模型（与现状对比）
-
-- 私钥：从"页面内存持有一段时间"升级为"**永远不出 TP**"。页面只持有：地址 + 已签名 raw。
-- raw 本身不含密钥，存 localStorage 交中继的安全性不变（原设计即如此）。
-- 钓鱼面：签名弹窗是 TP 原生 UI，展示目标地址/金额；页面应在提交前再显示一次收款方短地址让用户核对。
-- 中继 key 不变，仍建议给本页单独发 key、最小权限。
-
-## 6. 实施清单（分阶段）
-
-### P0 · 实机验证（半天，先做，成败在此）
-1. 用本仓库 `probe/tp-probe.html`：在 TP DApp 浏览器打开（HTTPS 部署或局域网 http）。
-2. 探针依次打印：provider 是否存在 → `wallet_addEthereumChain(ANUBIS)` 是否成功 → `eth_requestAccounts` 返回地址 → `eth_signTransaction`（一笔 0 值 DAI transfer，nonce 显式写 pending）→ 用 `ethers.Transaction.from(raw)` 校验 chainId/gasPrice/nonce/data 与请求一致。
-3. 记录 TP 版本、Android/iOS、结果。**若 eth_signTransaction 成功且 raw 可解析 → 方案成立，进 P1。**
-
-### P1 · 单笔 TP 签名（1–2 天）
-- 新增 `js/tp.js`；`chain.js` 签名器抽象；`app.js` 连接 UI + 签名分流 + 网络引导 + 断连处理。
-- 回归：现有私钥模式不受影响；`tests/chain.test.js` 继续绿。
-
-### P2 · 批量支持（1 天）
-- `batch.js` 签名循环改用 provider（逐笔确认 + 进度"第 i/N 笔"）；非 TP 模式保持原一次性签名。
-- 批量页文案补充"TP 模式每笔需要确认一次"。
-
-### P3 · 打磨与发布（1 天）
-- 系统浏览器兜底引导（tpdapp 拉起按钮）、错误文案（用户拒绝/网络未授权/TxData 超时）、README 与部署（.deploy、Cloudflare Pages、GitHub Pages）同步、截图对比。
-
-## 7. 风险清单
+## 7. 风险清单（v2）
 
 | 风险 | 等级 | 应对 |
 | --- | --- | --- |
-| TP DApp 浏览器对自定义链的 `eth_signTransaction` 行为未知 | 高 | P0 探针先行，不行就降级 DeepLink（2.2） |
-| `wallet_addEthereumChain` 在 TP DApp 浏览器可能不可用 | 中 | 图文引导手动添加网络 |
-| 批量 N 次指纹确认体验差 | 中 | 限流提示 + 大批量劝回私钥模式 |
-| DeepLink 的 nonce 是否显式生效未验证 | 中（仅备选方案） | 走 2.1 可绕开 |
-| TP 版本差异（旧版 provider 缺失/方法不支持） | 低 | 特性检测 + 私钥模式兜底 |
+| 到点需用户在线点确认，错过时间 | 高 | 到点提醒 + 「立即补签」；超时状态标注 |
+| 批量 N 次确认体验差 | 中 | 限流提示 + 大批量劝回私钥模式 |
+| nonce 由 TP 管理，与页面 nonce 预排不同 | 中 | TP 模式不预排 nonce；同一时刻只发一笔 |
+| TP 版本差异（旧版 provider 缺方法） | 低 | 特性检测 + 私钥模式兜底 |
 
-## 8. 不做的事（本期范围外）
+## 8. 不做的事
 
-- 不做"一次性授权、TP 自动签所有交易"——TP 协议本身无此概念（每笔确认是安全特性，不是限制）。
-- 不引入硬件钱包/多钱包聚合（如 Web3Modal）——场景只有 ANUBIS + TP。
-- 不改中继协议；不把私钥托管到任何服务器。
+- 不做自动签名/免确认（TP 协议无此能力，是安全特性）。
+- 不接 WalletConnect v2（TP 官方不支持自定义链 6714，且需额外项目 ID / relay）。
+- 不改中继协议；私钥模式维持现状。
+
+## 9. 证据
+
+- 探针页：`probe/tp-probe.html`（v2：4 种参数变体 + 主网对照 + `personal_sign` + `eth_sendTransaction`）。
+- 测试交易：TP 返回 hash `0x8b93…e965`（截图 OCR 长度异常，精确值以 TP 记录为准）；
+  链上核验：地址 `0x2d9c…dc23` 的 nonce 已由 0 变为 1 → 交易确实上链。

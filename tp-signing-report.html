@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f1faf6">
-<title>TP 授权签名 · 接入可行性报告</title>
+<title>TP 授权签名 · 接入结论报告</title>
 <link rel="stylesheet" href="style.css">
 <style>
 /* 报告页局部样式：色系分节沿用主页（mint 浅绿 / plum 浅紫 / cream 浅暖），不引入第二套配色 */
@@ -30,6 +30,7 @@
 .repsec.cream{background:linear-gradient(160deg,#fff6e0,#fdf1e0);box-shadow:0 20px 44px -34px rgba(150,110,40,.2)}
 .repsec .plans{margin:0}
 .note{margin:18px 0 4px}
+.planrow .cellr{flex:none;margin-left:auto;padding-left:10px}
 </style>
 </head>
 <body>
@@ -39,10 +40,10 @@
     <div class="mk" aria-hidden="true"></div>
     <div class="hbt">
       <div class="hb">Web3-Powered DeFi</div>
-      <div class="hsub">ANUBIS · TP 授权签名 · 可行性报告</div>
+      <div class="hsub">ANUBIS · TP 授权签名 · 结论报告 v2</div>
     </div>
     <div class="sp"></div>
-    <button class="wb on" type="button" title="结论：可行"><i class="dot"></i>可行</button>
+    <button class="wb on" type="button" title="实机验证完成，结论已定"><i class="dot"></i>已实机验证</button>
   </header>
 
   <main class="main">
@@ -50,57 +51,60 @@
     <!-- 结论 · 薄荷色块 -->
     <section class="repsec mint">
       <div class="plans">
-        <div class="ph"><span>结论</span><em>推荐方案 ①</em></div>
+        <div class="ph"><span>结论</span><em>方案重定：到点签名</em></div>
         <div class="rep-lead" style="padding:0 10px 4px">
-          页面不再粘贴私钥。用 <b>TokenPocket（TP）DApp 浏览器</b>打开本页，TP 注入的 provider 负责签名，
-          拿到的 raw 照旧交中继到点广播——<b>私钥始终在钱包内，页面只拿地址与签名结果</b>。
+          实机验证结果：<b>TP 能签能发，但不能「只签不发」</b>——`eth_signTransaction` 在 6714 和主网都报
+          <code>unknown account</code>，而 `eth_sendTransaction` 在 ANUBIS 上正常（测试交易已上链）。
+          所以「预签名 raw 交中继定时广播」在 TP 上走不通，改为：
+          <b>计划到点 → 提醒 → 点开 → TP 确认 → 直接广播</b>，私钥仍零接触。
         </div>
         <div class="tagrow">
           <span class="chipst ok">私钥零接触</span>
-          <span class="chipst ok">中继协议不改</span>
-          <span class="chipst ok">nonce 页面自控</span>
-          <span class="chipst">零第三方依赖</span>
+          <span class="chipst ok">能签能发</span>
+          <span class="chipst bad">不能只签不发</span>
+          <span class="chipst warn">到点需在线确认</span>
         </div>
       </div>
     </section>
 
-    <!-- 三种方式 · 白卡片 -->
+    <!-- 实机结果 · 白卡片 -->
     <section class="repsec">
       <div class="plans">
-        <div class="ph"><span>三种接入方式</span><em>TP 官方能力</em></div>
+        <div class="ph"><span>实机验证结果</span><em>2026-12-10 · TP DApp 浏览器</em></div>
+        <div class="planrow"><span>window.ethereum 注入（isTokenPocket）</span><span class="cellr"><span class="chipst ok">通过</span></span></div>
+        <div class="planrow"><span>wallet_addEthereumChain（6714 / gasDAI）</span><span class="cellr"><span class="chipst ok">通过</span></span></div>
+        <div class="planrow"><span>eth_requestAccounts</span><span class="cellr"><span class="chipst ok">通过</span></span></div>
+        <div class="planrow"><span>eth_signTransaction · 参数变体 A/B/C/D</span><span class="cellr"><span class="chipst bad">unknown account</span></span></div>
+        <div class="planrow"><span>eth_signTransaction · 主网对照</span><span class="cellr"><span class="chipst bad">unknown account</span></span></div>
+        <div class="planrow"><span>personal_sign</span><span class="cellr"><span class="chipst ok">通过</span></span></div>
+        <div class="planrow"><span>eth_sendTransaction · 0 值自转</span><span class="cellr"><span class="chipst ok">已上链</span></span></div>
+        <div class="fine">主网也报 unknown account → 与参数、与链无关；TP 官方 DApp RPC 支持列表只有 eth_sendTransaction / eth_sign 等，没有 eth_signTransaction（请求被转给 RPC 节点，节点无私钥）。测试交易后该地址 nonce 0→1 已在链上核实。</div>
+      </div>
+    </section>
 
-        <h4>① TP DApp 浏览器 <span class="chipst ok" style="margin-left:4px">推荐</span></h4>
-        <div class="rep-lead" style="padding:0 10px">
-          用户在 TP 里打开页面 → 页面获得 <b>EIP-1193 window.ethereum</b>（兼容 MetaMask 协议）→
-          <code>eth_signTransaction</code> 显式指定 to / data / gas / gasPrice / <b>nonce</b> / chainId(6714) →
-          TP 弹原生确认窗 → 返回 rawTransaction（只签不上链）→ 存本页 + 交中继。之后 TP 无需在线。
-        </div>
-        <div class="tagrow">
-          <span class="chipst ok">不改中继</span>
-          <span class="chipst ok">无回调服务器</span>
-          <span class="chipst warn">每笔需 TP 确认一次</span>
-        </div>
+    <!-- 方案对比 · 浅紫 -->
+    <section class="repsec plum">
+      <div class="plans">
+        <div class="ph"><span>五条路线对比</span><em>能否只签不发是关键</em></div>
+        <div class="planrow"><span>① DApp 浏览器 eth_signTransaction</span><span class="cellr"><span class="chipst bad">不可行</span></span></div>
+        <div class="planrow"><span>② DeepLink pushTransaction</span><span class="cellr"><span class="chipst warn">签+发，需回调端点</span></span></div>
+        <div class="planrow"><span>③ WalletConnect v2</span><span class="cellr"><span class="chipst bad">TP 仅支持 ETH/SOL</span></span></div>
+        <div class="planrow"><span>④ 到点签名 eth_sendTransaction</span><span class="cellr"><span class="chipst ok">推荐</span></span></div>
+        <div class="planrow"><span>⑤ 私钥模式（现状）</span><span class="cellr"><span class="chipst">保留</span></span></div>
+        <div class="fine">中继仍保留给私钥模式（预签名 → 到点无人值守广播）；TP 模式不再经过中继。</div>
+      </div>
+    </section>
 
-        <h4>② DeepLink 拉起（备选）</h4>
-        <div class="rep-lead" style="padding:0 10px">
-          系统浏览器里用 <code>tpoutside://pull.activity</code> 拉起 TP，action=pushTransaction。
-          需公网 callbackUrl 收签名结果；<b>官方 txData 示例无 nonce 字段</b>，签的是竞态当笔 nonce——
-          与页面维护的 nonce 顺序契约有冲突，批量/多预约场景会乱。
-        </div>
-        <div class="tagrow">
-          <span class="chipst warn">要回调端点</span>
-          <span class="chipst warn">nonce 归属待验证</span>
-        </div>
-
-        <h4>③ WalletConnect v2（排第三）</h4>
-        <div class="rep-lead" style="padding:0 10px">
-          TP 官方 WC v2 支持网络仅列 <b>ethereum / solana</b>；自定义链（ANUBIS 6714）是否走通需实机验证，
-          另需注册项目 ID + 自建 relay。相比 ① 无额外收益，多两处外部依赖。
-        </div>
-        <div class="tagrow">
-          <span class="chipst warn">自定义链支持待验证</span>
-          <span class="chipst warn">多两处依赖</span>
-        </div>
+    <!-- 到点签名流程 · 白卡片 -->
+    <section class="repsec">
+      <div class="plans">
+        <div class="ph"><span>到点签名流程</span><em>TP 模式 · 单笔</em></div>
+        <div class="step"><span class="sn">1</span><div class="stx"><b>建计划</b>只存收款 / 金额 / 到点时间，不预存 raw</div></div>
+        <div class="step"><span class="sn">2</span><div class="stx"><b>到点提醒</b>页面内 tick 到点 → 计划卡「待签名」+ 提醒</div></div>
+        <div class="step"><span class="sn">3</span><div class="stx"><b>签名</b>点「用 TP 签名并发送」→ eth_sendTransaction（gas 65000，nonce 由 TP 取）</div></div>
+        <div class="step"><span class="sn">4</span><div class="stx"><b>确认</b>TP 原生确认窗显示收款方/金额/手续费 → 指纹</div></div>
+        <div class="step"><span class="sn">5</span><div class="stx"><b>广播</b>TP 直接广播 → 返回 tx hash → 回填计划 → 轮询确认</div></div>
+        <div class="fine">代价：到点必须在线点确认；批量 N 笔 = N 次确认。无人值守请用私钥模式 + 中继。</div>
       </div>
     </section>
 
@@ -108,25 +112,12 @@
     <section class="repsec plum">
       <div class="plans">
         <div class="ph"><span>改造落点</span><em>现有代码基础上</em></div>
-        <div class="planrow"><span>新增 js/tp.js</span><span>provider 连接 / 加链 / eth_signTransaction / 事件</span></div>
-        <div class="planrow"><span>js/chain.js</span><span>signTokenTransfer 加签名器抽象，对外 {raw,hash,from} 不变</span></div>
-        <div class="planrow"><span>js/app.js</span><span>「连接 TokenPocket」入口 + 签名分流 + 断连处理</span></div>
-        <div class="planrow"><span>js/batch.js</span><span>批量改逐笔 TP 确认，显示「第 i/N 笔」</span></div>
-        <div class="planrow"><span>index.html / style.css</span><span>连接按钮、状态徽标、TP 引导文案</span></div>
-        <div class="fine">core.js 的 nonce 顺序 / 金额预留 / 幂等逻辑与签名方式无关，不用动；中继只收已签名 raw。</div>
-      </div>
-    </section>
-
-    <!-- 时序 · 白卡片 -->
-    <section class="repsec">
-      <div class="plans">
-        <div class="ph"><span>单笔时序</span><em>TP DApp 浏览器内</em></div>
-        <div class="step"><span class="sn">1</span><div class="stx"><b>打开</b>TP 里 DApp 浏览器访问本页 → 检测 window.ethereum</div></div>
-        <div class="step"><span class="sn">2</span><div class="stx"><b>连接</b>eth_requestAccounts → TP 弹授权 → 返回地址</div></div>
-        <div class="step"><span class="sn">3</span><div class="stx"><b>读链</b>余额 / DAI 余额 / nonce / gasPrice（照旧走 RPC）→ 校验 → 算 nonce</div></div>
-        <div class="step"><span class="sn">4</span><div class="stx"><b>签名</b>eth_signTransaction（from / to / data / gas / gasPrice / nonce / chainId=6714）→ TP 确认</div></div>
-        <div class="step"><span class="sn">5</span><div class="stx"><b>交中继</b>raw 存计划 → POST /v1/tasks → 到点广播，回来看结果</div></div>
-        <div class="fine">TP 模式首次进入时先 wallet_addEthereumChain(ANUBIS, 6714, gasDAI)；不支持时图文引导手动加网络。</div>
+        <div class="planrow"><span>新增 js/tp.js</span><span>连接 / 加链 / eth_sendTransaction / 事件</span></div>
+        <div class="planrow"><span>js/app.js</span><span>「连接 TokenPocket」入口；计划执行改「到点 → 签名发送」</span></div>
+        <div class="planrow"><span>js/batch.js</span><span>批量逐笔发送，显示「第 i/N 笔」</span></div>
+        <div class="planrow"><span>js/chain.js</span><span>保留私钥签名；新增只发不签通道（签名在 TP 内）</span></div>
+        <div class="planrow"><span>index.html / style.css</span><span>连接按钮、TP 状态徽标、到点提醒文案</span></div>
+        <div class="fine">core.js 的金额校验 / 预留 / 幂等逻辑不动；TP 模式不预排 nonce，由 TP 管理。</div>
       </div>
     </section>
 
@@ -134,21 +125,21 @@
     <section class="repsec mint">
       <div class="plans">
         <div class="ph"><span>安全模型</span><em>与现状对比</em></div>
-        <div class="planrow"><span>私钥</span><span>从「页面内存持有」→ 永不出 TP</span></div>
-        <div class="planrow"><span>浏览器持有</span><span>仅地址 + 已签名 raw</span></div>
+        <div class="planrow"><span>私钥</span><span>永不出 TP；页面只见地址 + tx hash</span></div>
         <div class="planrow"><span>签名展示</span><span>TP 原生确认窗显示收款方 / 金额 / 手续费</span></div>
-        <div class="planrow"><span>中继 key</span><span>不变，建议本页单独 key、最小权限</span></div>
+        <div class="planrow"><span>到点签名</span><span>不经过中继，少一个信任点；代价是到点在线</span></div>
+        <div class="planrow"><span>中继 key</span><span>不变（私钥模式），建议本页单独 key</span></div>
       </div>
     </section>
 
     <!-- 排期 · 浅暖 -->
     <section class="repsec cream">
       <div class="plans">
-        <div class="ph"><span>实施排期</span><em>P0 先验成败</em></div>
-        <div class="step"><span class="sn">P0</span><div class="stx"><b>实机验证 · 半天</b><small>用仓库内 probe/tp-probe.html 在 TP 里跑一遍：provider → 加链 → 连接 → 签一笔 0 值转账并校验 raw（chainId/nonce/gasPrice 一致）。过了才动代码。</small></div></div>
-        <div class="step"><span class="sn">P1</span><div class="stx"><b>单笔 TP 签名 · 1–2 天</b><small>tp.js + 签名器抽象 + 连接 UI + 网络引导 + 断连处理；私钥模式回归不受影响。</small></div></div>
-        <div class="step"><span class="sn">P2</span><div class="stx"><b>批量支持 · 1 天</b><small>逐笔 TP 确认 + 进度「第 i/N 笔」，页面标注确认次数。</small></div></div>
-        <div class="step"><span class="sn">P3</span><div class="stx"><b>打磨发布 · 1 天</b><small>系统浏览器兜底引导（tpdapp 拉起）、错误文案、README / 部署同步。</small></div></div>
+        <div class="ph"><span>实施排期</span><em>P0 已完成</em></div>
+        <div class="step"><span class="sn">P0</span><div class="stx"><b>实机验证 · 已完成 ✓</b><small>6 项证据见上：连接/加链/普通签名/签名发送通过，eth_signTransaction 全失败。</small></div></div>
+        <div class="step"><span class="sn">P1</span><div class="stx"><b>单笔到点签名 · 1 天</b><small>tp.js + 连接 UI + eth_sendTransaction + 计划状态回填 + 到点提醒。</small></div></div>
+        <div class="step"><span class="sn">P2</span><div class="stx"><b>批量逐笔 · 1 天</b><small>批量子单逐笔确认 + 进度「第 i/N 笔」。</small></div></div>
+        <div class="step"><span class="sn">P3</span><div class="stx"><b>打磨发布 · 1 天</b><small>拒绝 / 未加网络 / 超时文案，README 与部署同步。</small></div></div>
       </div>
     </section>
 
@@ -156,19 +147,18 @@
     <section class="repsec">
       <div class="plans">
         <div class="ph"><span>风险清单</span><em>按等级</em></div>
-        <div class="planrow"><span><span class="chipst bad">高</span> TP 自定义链 eth_signTransaction 行为未知</span><span>P0 探针先验，不行降级 DeepLink</span></div>
-        <div class="planrow"><span><span class="chipst warn">中</span> wallet_addEthereumChain 可能不可用</span><span>图文引导手动加网络</span></div>
-        <div class="planrow"><span><span class="chipst warn">中</span> 批量 N 次确认体验差</span><span>限流提示 + 大批量劝回私钥模式</span></div>
-        <div class="planrow"><span><span class="chipst warn">中</span> DeepLink nonce 待验证（仅备选）</span><span>走 ① 可绕开</span></div>
-        <div class="planrow"><span><span class="chipst ok">低</span> 旧版 TP provider 缺失</span><span>特性检测 + 私钥模式兜底</span></div>
+        <div class="planrow"><span><span class="chipst bad">高</span> 到点需在线点确认，可能错过</span><span>到点提醒 + 立即补签</span></div>
+        <div class="planrow"><span><span class="chipst warn">中</span> 批量 N 次确认体验差</span><span>限流提示 + 劝回私钥模式</span></div>
+        <div class="planrow"><span><span class="chipst warn">中</span> nonce 由 TP 管理（与页面预排不同）</span><span>TP 模式不预排，同一时刻只发一笔</span></div>
+        <div class="planrow"><span><span class="chipst ok">低</span> 旧版 TP provider 缺方法</span><span>特性检测 + 私钥模式兜底</span></div>
       </div>
     </section>
 
     <a class="cta rep" href="probe/tp-probe.html">
-      打开探针页 · 在 TP 里验证<small> sign 一笔 0 值转账，校验通过即方案成立</small>
+      打开探针页 · 复核结论<small> v2：4 变体 + 主网对照 + eth_sendTransaction</small>
     </a>
 
-    <p class="note">报告生成于 2026-12-10 · 完整规划见 docs/tp-signing-plan.md<br>探针页需在 TokenPocket 钱包的 DApp 浏览器中打开。</p>
+    <p class="note">报告更新于 2026-12-10（v2 实机验证后）· 完整规划见 docs/tp-signing-plan.md<br>探针页需在 TokenPocket 钱包的 DApp 浏览器中打开。</p>
   </main>
 </div>
 

@@ -3,30 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TP 签名探针 · ANUBIS</title>
+<title>TP 签名探针 v2 · ANUBIS</title>
 <style>
   body{font-family:-apple-system,'PingFang SC',sans-serif;margin:0;padding:16px;background:#0d1117;color:#e6edf3;font-size:15px}
   h1{font-size:18px;margin:0 0 4px}
-  p.sub{color:#8b949e;font-size:13px;margin:0 0 16px}
+  p.sub{color:#8b949e;font-size:13px;margin:0 0 16px;line-height:1.6}
   button{display:block;width:100%;padding:13px;margin:8px 0;font-size:15px;border:1px solid #30363d;
     border-radius:10px;background:#21262d;color:#e6edf3;cursor:pointer}
   button:disabled{opacity:.45;cursor:not-allowed}
   button.go{background:#238636;border-color:#2ea043}
+  button.warn{background:#3a2d12;border-color:#9e6a03}
   pre{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;font-size:12px;
     white-space:pre-wrap;word-break:break-all;max-height:55vh;overflow:auto}
   .ok{color:#3fb950}.bad{color:#f85149}.warn{color:#d29922}
-  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;margin:2px 4px 2px 0}
-  .tag.g{background:#12261a;color:#3fb950}.tag.y{background:#2f2414;color:#d29922}.tag.r{background:#2d1517;color:#f85149}
 </style>
 </head>
 <body>
-<h1>TP 钱包签名探针 · ANUBIS (6714)</h1>
-<p class="sub">只签名不上链：校验「TP 能否给 ANUBIS 自定义链签交易」。私钥全程在 TP 内，页面只拿地址和签名结果。按顺序点 1→4。</p>
+<h1>TP 签名探针 v2 · 定位 unknown account</h1>
+<p class="sub">步骤 1→3 同上一版。步骤 4 连测 3 种参数变体，步骤 5 用主网做对照（只签名不广播，免费），步骤 6 验证普通签名。步骤 7 是「真发一笔 0 值交易」，会花约 0.00025 DAI 的 gas，只在前面的都失败时才点。</p>
 
 <button id="b1">1 · 检测 window.ethereum</button>
 <button id="b2" disabled>2 · 添加 ANUBIS 网络（wallet_addEthereumChain）</button>
 <button id="b3" disabled>3 · 连接钱包（eth_requestAccounts）</button>
-<button id="b4" class="go" disabled>4 · 签一笔 0 值转账并校验 raw</button>
+<button id="b4" class="go" disabled>4 · 参数变体 A/B/C 连测（eth_signTransaction）</button>
+<button id="b5" disabled>5 · 主网对照：切到 Ethereum 签 0 值交易再切回（不广播）</button>
+<button id="b6" disabled>6 · 普通签名对照（personal_sign）</button>
+<button id="b7" class="warn" disabled>7 · 真发 0 值自转（eth_sendTransaction，花 ~0.00025 DAI gas）</button>
 
 <pre id="log">等待操作…</pre>
 
@@ -37,8 +39,8 @@
   const $ = (id) => document.getElementById(id);
   const log = $('log');
   const NET = { name: 'ANUBIS', chainId: 6714, hex: '0x1a3a', rpc: 'https://rpc.anubispace.org',
-    explorer: 'https://browser.anubispace.org', symbol: 'gasDAI' };
-  const CUR = { n: 0 };
+    explorer: 'https://browser.anubispace.org', symbol: 'gasDAI', mainnet: '0x1' };
+  const CUR = { n: 0, addr: null };
   function out(line, cls) {
     const t = new Date().toLocaleTimeString();
     log.textContent += (CUR.n++ ? '\n' : '') + '[' + t + '] ' + line;
@@ -50,7 +52,7 @@
             .replace(/^(\[[^\]]+\] ✘ .*)$/gm, '<span class="bad">$1</span>')
             .replace(/^(\[[^\]]+\] ⚠ .*)$/gm, '<span class="warn">$1</span>');
   }
-  function err(e) { out('✘ ' + (e && e.message ? e.message : e), 'bad'); }
+  function msgOf(e) { return e && e.message ? e.message : (e && e.code ? 'code ' + e.code : String(e)); }
 
   /* 1 · provider */
   $('b1').addEventListener('click', async () => {
@@ -61,10 +63,8 @@
       return;
     }
     out('✔ 检测到 window.ethereum');
-    out('provider 键: ' + Object.keys(p).filter(k => /request|on|chain|accounts|is/i.test(k)).join(', ') || '(无)');
     out('isTokenPocket: ' + !!(p.isTokenPocket) + ' · isMetaMask: ' + !!(p.isMetaMask), 'ok');
-    out('TP 标识: ' + (p.TPProviderType || p.tp || p.isTokenPocket ? '疑似 TP 注入' : '未知来源'), 'warn');
-    try { out('eth_chainId = ' + await p.request({ method: 'eth_chainId' })); } catch (e) { err(e); }
+    try { out('eth_chainId = ' + await p.request({ method: 'eth_chainId' })); } catch (e) { out('✘ 取 chainId 失败: ' + msgOf(e), 'bad'); }
     $('b2').disabled = false;
   });
 
@@ -76,19 +76,15 @@
       const r = await p.request({
         method: 'wallet_addEthereumChain',
         params: [{
-          chainId: NET.hex,
-          chainName: NET.name,
+          chainId: NET.hex, chainName: NET.name,
           nativeCurrency: { name: NET.symbol, symbol: NET.symbol, decimals: 18 },
-          rpcUrls: [NET.rpc],
-          blockExplorerUrls: [NET.explorer],
+          rpcUrls: [NET.rpc], blockExplorerUrls: [NET.explorer],
         }],
       });
       out('✔ wallet_addEthereumChain → ' + JSON.stringify(r), 'ok');
-      out('返回非 null 即成功（null 也通常算成功）', 'warn');
     } catch (e) {
-      err(e);
-      out('⚠ 若 32603/4902：TP 此版本不支持 EIP-3085，需手动添加网络：', 'warn');
-      out('TP 钱包 → 网络 → 自定义网络：RPC ' + NET.rpc + ' · ChainId 6714 · 符号 gasDAI · 18 位', 'warn');
+      out('✘ wallet_addEthereumChain: ' + msgOf(e), 'bad');
+      out('⚠ 可手动在 TP 网络里添加：RPC ' + NET.rpc + ' · ChainId 6714 · gasDAI · 18 位', 'warn');
     }
     $('b3').disabled = false;
   });
@@ -100,45 +96,119 @@
     try {
       const accs = await p.request({ method: 'eth_requestAccounts' });
       out('✔ eth_requestAccounts → ' + JSON.stringify(accs), 'ok');
-      if (accs && accs[0]) { CUR.addr = accs[0]; out('连接地址: ' + CUR.addr, 'ok'); $('b4').disabled = false; }
-    } catch (e) { err(e); }
+      if (accs && accs[0]) { CUR.addr = accs[0]; out('连接地址: ' + CUR.addr, 'ok');
+        $('b4').disabled = $('b5').disabled = $('b6').disabled = $('b7').disabled = false; }
+    } catch (e) { out('✘ eth_requestAccounts: ' + msgOf(e), 'bad'); }
   });
 
-  /* 4 · sign (0-value transfer, explicit nonce) */
+  /* helpers */
+  async function chainTx(p, chainHex) {
+    const [nHex, gHex] = await Promise.all([
+      p.request({ method: 'eth_getTransactionCount', params: [CUR.addr, 'pending'] }),
+      p.request({ method: 'eth_gasPrice' }),
+    ]);
+    const base = {
+      from: CUR.addr, to: CUR.addr, value: '0x0',
+      gas: '0x5208', gasPrice: gHex,
+      nonce: '0x' + parseInt(nHex, 16).toString(16),
+    };
+    if (chainHex) base.chainId = chainHex;
+    out('链上 nonce(pending)=' + parseInt(nHex, 16) + ' · gasPrice=' + BigInt(gHex) + ' wei' +
+      (chainHex ? ' · chainId=' + chainHex : ' · 无 chainId'), '');
+    return base;
+  }
+  async function trySign(p, label, tx) {
+    try {
+      out(label + ' 请求: ' + JSON.stringify(tx));
+      const raw = await p.request({ method: 'eth_signTransaction', params: [tx] });
+      out('✔ ' + label + ' → 返回 raw 长度 ' + String(raw || '').length, 'ok');
+      try {
+        const parsed = ethers.Transaction.from(raw);
+        out('  解析: chainId=' + parsed.chainId + ' nonce=' + parsed.nonce +
+          ' gasPrice=' + parsed.gasPrice + ' to=' + parsed.to, 'ok');
+      } catch (pe) { out('  ⚠ 解析 raw 失败: ' + msgOf(pe), 'warn'); }
+      return true;
+    } catch (e) {
+      out('✘ ' + label + ' → ' + msgOf(e), 'bad');
+      return false;
+    }
+  }
+
+  /* 4 · variants on ANUBIS */
   $('b4').addEventListener('click', async () => {
     const p = window.ethereum;
     if (!p || !CUR.addr) return;
+    let base;
+    try { base = await chainTx(p, NET.hex); } catch (e) { out('✘ 取链上参数失败: ' + msgOf(e), 'bad'); return; }
+    const checksum = ethers.getAddress(CUR.addr);
+    out('checksum 地址: ' + checksum, '');
+
+    // A：原样（含 chainId，上一版就是它失败）
+    await trySign(p, 'A 原样(含 chainId)', { ...base });
+
+    // B：去掉 chainId 字段
+    const b = { ...base }; delete b.chainId;
+    await trySign(p, 'B 去掉 chainId', b);
+
+    // C：checksum 地址 + chainId
+    await trySign(p, 'C checksum from', { ...base, from: checksum });
+
+    // D：checksum 地址 + 无 chainId
+    await trySign(p, 'D checksum from + 无 chainId', { ...b, from: checksum });
+
+    try { log.innerHTML = highlight(log.textContent); } catch (e) {}
+  });
+
+  /* 5 · mainnet control */
+  $('b5').addEventListener('click', async () => {
+    const p = window.ethereum;
+    if (!p || !CUR.addr) return;
+    let switched = false;
     try {
-      const [nHex, gHex] = await Promise.all([
-        p.request({ method: 'eth_getTransactionCount', params: [CUR.addr, 'pending'] }),
-        p.request({ method: 'eth_gasPrice' }),
-      ]);
-      const nonce = parseInt(nHex, 16);
-      const gasPrice = gHex;
-      out('链上 nonce(pending) = ' + nonce + ' · gasPrice = ' + BigInt(gasPrice) + ' wei');
-      // 0 值转账给自己：不花钱、只是验证 TP 对 ANUBIS 的签名能力
-      const tx = {
-        from: CUR.addr, to: CUR.addr, value: '0x0',
-        gas: '0x5208', // 21000
-        gasPrice: gasPrice,
-        nonce: '0x' + nonce.toString(16),
-        chainId: NET.hex,
-      };
-      out('请求 eth_signTransaction: ' + JSON.stringify(tx));
-      const raw = await p.request({ method: 'eth_signTransaction', params: [tx] });
-      out('✔ 返回 rawTransaction 长度 ' + String(raw || '').length, 'ok');
-      const parsed = ethers.Transaction.from(raw);
-      out('解析 raw → chainId=' + parsed.chainId.toString() +
-        ' nonce=' + parsed.nonce +
-        ' gasPrice=' + parsed.gasPrice.toString() +
-        ' from=' + parsed.from, 'ok');
-      const sameChain = parsed.chainId === BigInt(NET.chainId);
-      const sameNonce = parsed.nonce === nonce;
-      out(sameChain && sameNonce
-        ? '✔ 校验通过：chainId / nonce / gasPrice 与请求一致 → TP 可给 ANUBIS 签交易，方案成立'
-        : '✘ 校验不符：TP 改写了参数（重点：nonce 是否被 TP 重取）', sameChain && sameNonce ? 'ok' : 'bad');
-      out('raw（未上链，可丢弃）: ' + String(raw).slice(0, 80) + '…');
-    } catch (e) { err(e); }
+      out('切到 Ethereum 主网（会弹 TP 确认）…');
+      await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: NET.mainnet }] });
+      switched = true;
+      out('✔ 已切到 0x1', 'ok');
+      const tx = await chainTx(p, NET.mainnet);
+      const ok = await trySign(p, '主网对照 eth_signTransaction', tx);
+      out(ok
+        ? '⚠ 主网能签 → ANUBIS 自定义链是特殊问题（回到 6714 再想别的参数）'
+        : '⚠ 主网也报错 → eth_signTransaction 在 TP DApp 浏览器里整体不可用，方案① 死', 'warn');
+    } catch (e) {
+      out('✘ 主网对照失败: ' + msgOf(e), 'bad');
+    } finally {
+      if (switched) {
+        try { await p.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: NET.hex }] }); out('已切回 ANUBIS 6714', 'ok'); }
+        catch (e) { out('⚠ 切回 6714 失败，请在 TP 里手动切回', 'warn'); }
+      }
+    }
+  });
+
+  /* 6 · personal_sign control */
+  $('b6').addEventListener('click', async () => {
+    const p = window.ethereum;
+    if (!p || !CUR.addr) return;
+    try {
+      const hexMsg = ethers.hexlify(ethers.toUtf8Bytes('hello anubis'));
+      out('请求 personal_sign: ' + hexMsg);
+      const sig = await p.request({ method: 'personal_sign', params: [hexMsg, CUR.addr] });
+      out('✔ personal_sign → ' + String(sig).slice(0, 40) + '…（普通签名可用）', 'ok');
+    } catch (e) { out('✘ personal_sign: ' + msgOf(e), 'bad'); }
+  });
+
+  /* 7 · real send (costs gas, only when needed) */
+  $('b7').addEventListener('click', async () => {
+    const p = window.ethereum;
+    if (!p || !CUR.addr) return;
+    if (!confirm('这会真的广播一笔 0 值交易上链，花约 0.00025 DAI 的 gas（gasDAI）。继续？')) return;
+    try {
+      const hash = await p.request({
+        method: 'eth_sendTransaction',
+        params: [{ from: CUR.addr, to: CUR.addr, value: '0x0', gas: '0x5208' }],
+      });
+      out('✔ eth_sendTransaction → ' + hash, 'ok');
+      out('说明：TP 能在 ANUBIS 上签名并广播（只能「签+发」，不能只签）', 'warn');
+    } catch (e) { out('✘ eth_sendTransaction: ' + msgOf(e), 'bad'); }
   });
 })();
 </script>
