@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tp-qr-sdk 演示</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6/dist/ethers.umd.min.js"></script>
+<script src="tp-qr-sdk.js"></script>
+<style>
+  body{font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;max-width:640px;margin:0 auto;padding:20px 16px;color:#101828;background:#f6f7fb}
+  h1{font-size:18px;margin:0 0 4px}
+  p.hint{color:#667085;font-size:13px;margin:0 0 16px}
+  .card{background:#fff;border:1px solid #e8eaf1;border-radius:14px;padding:14px;margin-bottom:14px}
+  label{display:block;font-size:12px;color:#475467;margin:8px 0 4px}
+  input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #d0d5dd;border-radius:10px;font:13px/1.4 monospace}
+  button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:#1b2cff;color:#fff;font-size:15px;font-weight:600}
+  button.alt{background:#0b8459}
+  pre{background:#0f172a;color:#d0d5dd;border-radius:10px;padding:12px;font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-all;min-height:40px}
+  .fine{color:#98a2b3;font-size:12px}
+</style>
+<h1>tp-qr-sdk 演示</h1>
+<p class="hint">填写冷钱包地址与收款信息，点按钮会弹出 TP 冷钱包扫码签名的授权码；只签名不广播。冷钱包里要先添加链 6714。</p>
+
+<div class="card">
+  <label>冷钱包地址（from）</label>
+  <input id="from" placeholder="0x…">
+  <label>收款地址（to）</label>
+  <input id="recipient" placeholder="0x…">
+  <label>金额（UI 单位，例如 0.01）</label>
+  <input id="amount" value="0">
+  <label>nonce</label>
+  <input id="nonce" value="0">
+  <label>gasPrice（Gwei）</label>
+  <input id="gwei" value="12">
+  <label>gasLimit</label>
+  <input id="gas" value="65000">
+  <label>DAI 合约地址（代币转账时填）</label>
+  <input id="token" placeholder="0x…">
+  <button id="btnToken">签名 DAI 转账（ERC-20）</button>
+  <button id="btnNative" class="alt">签名原生币转账</button>
+</div>
+
+<div class="card">
+  <label>结果</label>
+  <pre id="out">等待签名…</pre>
+</div>
+
+<script>
+(function () {
+  var out = document.getElementById('out');
+  function val(id) { return document.getElementById(id).value.trim(); }
+  function pad64(hex) { return hex.replace(/^0x/, '').padStart(64, '0'); }
+  function tokenData(to, amountWei) {
+    return '0xa9059cbb' + pad64(to) + pad64(amountWei.toString(16));
+  }
+  function base() {
+    return {
+      chainId: 6714,
+      from: val('from'),
+      nonce: BigInt(val('nonce') || '0'),
+      gasLimit: BigInt(val('gas') || '65000'),
+      gasPriceWei: BigInt(Math.round(parseFloat(val('gwei') || '12') * 1e9)),
+    };
+  }
+  function run(tx) {
+    out.textContent = '弹层已打开，请用 TP 冷钱包扫码签名…';
+    TPQRSDK.sign(tx, { title: 'tp-qr-sdk 演示' }).then(function (r) {
+      out.textContent = JSON.stringify({
+        hash: r.hash, raw: r.raw, from: r.from, to: r.to, nonce: String(r.nonce),
+      }, null, 2) + '\n\n只签名，未广播。raw 可交给 eth_sendRawTransaction 或中继。';
+    }).catch(function (e) {
+      out.textContent = '失败：' + (e && e.message || e);
+    });
+  }
+  document.getElementById('btnNative').onclick = function () {
+    var tx = base();
+    tx.to = val('recipient');
+    tx.valueWei = BigInt(Math.round(parseFloat(val('amount') || '0') * 1e18));
+    run(tx);
+  };
+  document.getElementById('btnToken').onclick = function () {
+    var to = val('token');
+    var tx = base();
+    tx.to = to;
+    tx.valueWei = 0n;
+    tx.data = tokenData(val('recipient'), BigInt(Math.round(parseFloat(val('amount') || '0') * 1e18)));
+    tx.meta = { token: 'DAI', recipient: val('recipient') };
+    run(tx);
+  };
+})();
+</script>
