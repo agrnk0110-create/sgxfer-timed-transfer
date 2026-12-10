@@ -45,8 +45,8 @@
     try {
       const raw = JSON.parse(window.localStorage.getItem(WALLET_KEY) || 'null');
       if (!raw || !Array.isArray(raw.list)) return;
-      const list = raw.list.filter((w) => w && w.address && w.pk).map((w) => ({
-        address: w.address, pk: w.pk, label: w.label || '',
+      const list = raw.list.filter((w) => w && w.address && (w.pk || w.kind === 'tp')).map((w) => ({
+        address: w.address, pk: w.pk || '', kind: w.kind || '', label: w.label || '',
         balance: null, tokenBalance: null, nonce: null, busy: true,
       }));
       S.wallets = list;
@@ -60,7 +60,7 @@
     try {
       window.localStorage.setItem(WALLET_KEY, JSON.stringify({
         v: 1, savedAt: Date.now(), selected: S.selected,
-        list: S.wallets.map((w) => ({ address: w.address, pk: w.pk, label: w.label || '' })),
+        list: S.wallets.map((w) => ({ address: w.address, pk: w.pk || '', kind: w.kind || '', label: w.label || '' })),
       }));
     } catch (e) { /* ignore */ }
   }
@@ -253,6 +253,24 @@
     return w;
   }
 
+  function addWatchWallet(address, label) {
+    if (!window.Chain.isAddress(address)) throw new Error('地址格式不对');
+    const addr = window.Chain.toChecksum(address);
+    if (S.wallets.some((w) => w.address.toLowerCase() === addr.toLowerCase())) throw new Error('这个地址已经加过了');
+    const w = { address: addr, pk: '', kind: 'tp', label: String(label || '').trim(), balance: null, tokenBalance: null, nonce: null, busy: true };
+    S.wallets.push(w);
+    S.selected = addr;
+    saveWallets();
+    const inp = $('tpAddr'); if (inp) inp.value = '';
+    const err = $('tpErr'); if (err) err.textContent = '';
+    renderWallets();
+    renderCompose();
+    renderFirstRun();
+    if (window.Batch && window.Batch.refresh) window.Batch.refresh();
+    refreshWallet(w);
+    return w;
+  }
+
   function removeWallet(addr) {
     const i = S.wallets.findIndex((w) => w.address === addr);
     if (i < 0) return;
@@ -283,7 +301,7 @@
       const top = document.createElement('div');
       top.className = 'wl-top';
       const b = document.createElement('b');
-      b.textContent = w.label || C.shortAddr(w.address);
+      b.textContent = (w.kind === 'tp' ? '🔑 ' : '') + (w.label || C.shortAddr(w.address));
       const del = document.createElement('button');
       del.className = 'wdel';
       del.type = 'button';
@@ -625,14 +643,28 @@
       }
 
       const nonce = C.nextNonce(baseNonce, S.plans, w.address);
-      btn.textContent = '本地签名…';
       let signed;
-      try {
-        signed = await window.Chain.signTokenTransfer({
-          privateKey: w.pk, to: to, amountWei: amountWei, nonce: nonce, gasLimit: TOKEN_GAS, gasPriceWei: gasPriceWei,
-        });
-      } catch (e) {
-        throw new Error('签名失败：' + e.message);
+      if (w.kind === 'tp') {
+        if (!window.TPQR) throw new Error('扫码模块未加载，刷新页面重试');
+        btn.textContent = '等待冷钱包扫码…';
+        try {
+          signed = await window.TPQR.sign({
+            from: w.address, to: window.Chain.toChecksum(to), valueWei: 0n,
+            nonce: nonce, gasLimit: TOKEN_GAS, gasPriceWei: gasPriceWei,
+          });
+        } catch (e) {
+          if (e && e.cancelled) throw new Error('已取消扫码签名');
+          throw new Error('扫码签名失败：' + ((e && e.message) || e));
+        }
+      } else {
+        btn.textContent = '本地签名…';
+        try {
+          signed = await window.Chain.signTokenTransfer({
+            privateKey: w.pk, to: to, amountWei: amountWei, nonce: nonce, gasLimit: TOKEN_GAS, gasPriceWei: gasPriceWei,
+          });
+        } catch (e) {
+          throw new Error('签名失败：' + e.message);
+        }
       }
 
       plan = {
@@ -1406,6 +1438,14 @@
         toast('钱包已添加');
       } catch (e) { $('pkErr').textContent = e.message; }
     });
+    $('tpAdd').addEventListener('click', () => {
+      try {
+        addWatchWallet($('tpAddr').value, '');
+        closeSheet('walletSheet');
+        toast('TP 冷钱包地址已添加，提交时扫码签名');
+      } catch (e) { $('tpErr').textContent = e.message; }
+    });
+    $('tpAddr').addEventListener('input', () => { $('tpErr').textContent = ''; });
     $('pk').addEventListener('input', () => { $('pkErr').textContent = ''; });
 
     // 扫码导入：全屏相机自动识别 / 从相册选图；只回填，不自动添加
