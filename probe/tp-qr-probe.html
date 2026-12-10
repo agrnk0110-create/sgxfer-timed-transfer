@@ -176,7 +176,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px}
   }
   function addFrag(f){
     if(!f||frag.busy) return;
-    const [data,csum]=f.content.split('_'); const m=/^(\d+)\/(\d+)$/.exec(f.index); if(!m) return;
+    const cut=f.content.lastIndexOf('_'); if(cut<0) return; const data=f.content.slice(0,cut), csum=f.content.slice(cut+1); const m=/^(\d+)\/(\d+)$/.exec(f.index); if(!m) return;
     const idx=+m[1], tot=+m[2];
     if(!frag.total){ frag.total=tot; frag.crc=csum; log('动态码共 '+tot+' 片，开始采集…','dim'); }
     if(tot!==frag.total) return;
