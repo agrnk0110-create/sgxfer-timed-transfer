@@ -649,8 +649,12 @@
         btn.textContent = '等待冷钱包扫码…';
         try {
           signed = await window.TPQR.sign({
-            from: w.address, to: window.Chain.toChecksum(to), valueWei: 0n,
+            from: w.address,
+            to: window.Chain.DAI,
+            valueWei: 0n,
+            data: window.Chain.tokenTransferData(window.Chain.toChecksum(to), amountWei),
             nonce: nonce, gasLimit: TOKEN_GAS, gasPriceWei: gasPriceWei,
+            meta: { token: 'DAI', amountWei: amountWei, recipient: window.Chain.toChecksum(to) },
           });
         } catch (e) {
           if (e && e.cancelled) throw new Error('已取消扫码签名');

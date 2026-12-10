@@ -170,6 +170,6 @@
 
   root.Chain = {
     NET, rpc, rpcOnce, getClock, getBalance, getNonce, getGasPrice,
-    DAI, TOKEN_GAS, inspect, tokenBalance, signTransfer, signTokenTransfer, sendRaw, getReceipt, waitReceipt, toChecksum, isAddress, explorerTx, explorerAddr,
+    DAI, TOKEN_GAS, inspect, tokenBalance, tokenTransferData, signTransfer, signTokenTransfer, sendRaw, getReceipt, waitReceipt, toChecksum, isAddress, explorerTx, explorerAddr,
   };
 })(window);

@@ -33,7 +33,7 @@
   /* ---------- 请求码 ---------- */
   T.requestUri = function (tx) {
     var hex = function (v) { return '0x' + BigInt(v).toString(16); };
-    var data = JSON.stringify({
+    var payload = {
       from: tx.from,
       gas: hex(tx.gasLimit),
       chainId: CHAIN_ID,
@@ -42,7 +42,9 @@
       type: '0x0',
       gasPrice: hex(tx.gasPriceWei),
       nonce: hex(tx.nonce),
-    });
+    };
+    if (tx.data && String(tx.data) !== '0x') payload.data = String(tx.data);
+    var data = JSON.stringify(payload);
     return 'ethereum:signTransaction-version=1.0&protocol=' + PROTOCOL +
       '&network=' + NETWORK + '&chain_id=' + CHAIN_ID + '&data=' + data;
   };
@@ -81,6 +83,10 @@
     if (!tx.from || tx.from.toLowerCase() !== String(expect.from).toLowerCase()) bad.push('签名地址不是 ' + expect.from);
     if (tx.to && tx.to.toLowerCase() !== String(expect.to).toLowerCase()) bad.push('收款地址不一致');
     if (Number(tx.nonce) !== Number(expect.nonce)) bad.push('nonce=' + tx.nonce + '，应为 ' + expect.nonce);
+    if (expect.data && String(expect.data) !== '0x') {
+      var gotData = (tx.data || '0x').toLowerCase();
+      if (gotData !== String(expect.data).toLowerCase()) bad.push('data 不一致：代币转账参数没签进去（冷钱包可能不支持 data 字段）');
+    }
     if (tx.value !== 0n) bad.push('value 应为 0');
     if (tx.gasPrice != null && BigInt(tx.gasPrice) !== BigInt(expect.gasPriceWei)) bad.push('gasPrice 不一致');
     return {
@@ -160,9 +166,16 @@
     var sum = document.createElement('div');
     sum.setAttribute('style', 'background:#f6f7fb;border:1px solid #e8eaf1;border-radius:12px;padding:10px 12px;' +
       'font-size:12px;color:#344054;margin-bottom:12px;word-break:break-all;line-height:1.6');
-    sum.innerHTML = '从 <b>' + esc(tx.from) + '</b><br>到 <b>' + esc(tx.to) + '</b>' +
-      '<br>nonce ' + Number(tx.nonce) + ' · gas ' + Number(tx.gasLimit) + ' · gasPrice ' +
-      (Number(tx.gasPriceWei) / 1e9) + ' Gwei';
+    if (tx.meta && tx.meta.token) {
+      var amt = tx.meta.amountWei != null ? (Number(BigInt(tx.meta.amountWei) / 10n ** 12n) / 1e6) : null;
+      sum.innerHTML = '转 <b>' + (amt != null ? amt : '?') + ' ' + esc(tx.meta.token) + '</b> 到 <b>' + esc(tx.meta.recipient || '') + '</b>' +
+        '<br>调用合约 <b>' + esc(tx.to) + '</b>（代币转账，冷钱包「金额」显示 0 是正常的）' +
+        '<br>nonce ' + Number(tx.nonce) + ' · gas ' + Number(tx.gasLimit) + ' · gasPrice ' + (Number(tx.gasPriceWei) / 1e9) + ' Gwei';
+    } else {
+      sum.innerHTML = '从 <b>' + esc(tx.from) + '</b><br>到 <b>' + esc(tx.to) + '</b>' +
+        '<br>nonce ' + Number(tx.nonce) + ' · gas ' + Number(tx.gasLimit) + ' · gasPrice ' +
+        (Number(tx.gasPriceWei) / 1e9) + ' Gwei';
+    }
     card.appendChild(sum);
 
     // 请求码
@@ -173,7 +186,8 @@
     var warn = document.createElement('p');
     warn.setAttribute('style', 'margin:4px 0 10px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;' +
       'border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5');
-    warn.textContent = '⚠️ 必须是 TP 冷钱包 App 的「扫码」入口（不是普通扫一扫/付款码）。冷钱包没反应时，先确认它的链列表里已经添加了 ANUBIS（6714）。';
+    warn.textContent = '⚠️ 必须是 TP 冷钱包 App 的「扫码」入口（不是普通扫一扫/付款码）。冷钱包没反应时，先确认它的链列表里已经添加了 ANUBIS（6714）。' +
+      (tx.meta && tx.meta.token ? ' DAI 是代币（ERC-20）：冷钱包里「金额 0 DAI」是正常的，金额在 data 里，请核对合约地址和 data 开头为 0xa9059cbb。' : '');
     card.appendChild(warn);
 
     var uri = T.requestUri(tx);
