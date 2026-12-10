@@ -76,6 +76,8 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px}
 
   <div class="card">
     <h2>4 · 日志</h2>
+    <button class="copy" id="btnDump">导出采集数据（复制 JSON 发我）</button>
+    <pre id="rawdump" class="uri" style="display:none;max-height:200px;overflow:auto"></pre>
     <div class="log" id="log">等待操作…</div>
   </div>
 
@@ -164,23 +166,47 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px}
   // ---- 动态分片协议 ----
   function crc32(str){ let crc=0xFFFFFFFF; for(let i=0;i<str.length;i++){ crc^=str.charCodeAt(i)&0xFF; for(let k=0;k<8;k++) crc=(crc>>>1)^(0xEDB88320&-(crc&1)); } return (crc^0xFFFFFFFF)>>>0; }
   function parseFrag(txt){ if(!txt.startsWith('tp:multiFragment')) return null; const i=txt.indexOf('data='); if(i<0) return null; try{ const j=JSON.parse(txt.slice(i+5)); return {content:String(j.content||''), index:String(j.index||'')}; }catch(e){ return null; } }
-  const frag={parts:new Map(), total:0, crc:'', busy:false};
+  const frag={parts:new Map(), list:[], total:0, crc:'', busy:false};
+  const lastScan={total:0, crc:'', list:[], joined:''};
+  function crcHex(s){ return (crc32(s)>>>0).toString(16); }
+  function sameCrc(annotated, computed){
+    const a=String(annotated).toLowerCase().replace(/^0x/,'');
+    if(/^\d+$/.test(a)) return Number(a)===parseInt(computed,16);
+    return a===computed.toLowerCase();
+  }
   function addFrag(f){
     if(!f||frag.busy) return;
     const [data,csum]=f.content.split('_'); const m=/^(\d+)\/(\d+)$/.exec(f.index); if(!m) return;
     const idx=+m[1], tot=+m[2];
     if(!frag.total){ frag.total=tot; frag.crc=csum; log('动态码共 '+tot+' 片，开始采集…','dim'); }
     if(tot!==frag.total) return;
-    if(!frag.parts.has(idx)){ frag.parts.set(idx,data); log('采集分片 '+idx+'/'+tot+'（'+frag.parts.size+'/'+tot+'）','ok'); }
-    if(frag.parts.size===frag.total){
-      frag.busy=true;
-      let joined=''; for(let i=0;i<frag.total;i++) joined += frag.parts.get(i)||'';
-      const ok=(''+crc32(joined))===frag.crc;
-      log('分片拼装完成（'+frag.total+' 片）· crc32 '+(ok?'校验通过 ✔':'不匹配（实际 '+crc32(joined)+' vs 标注 '+frag.crc+'）'), ok?'ok':'err');
-      frag.parts=new Map(); frag.total=0; frag.crc='';
-      setTimeout(()=>{ handleText(joined); frag.busy=false; },250);
-    }
+    let set=frag.parts.get(idx); if(!set){ set=new Set(); frag.parts.set(idx,set); }
+    if(!set.has(data)){ set.add(data); log('采集分片 '+idx+'/'+tot+'（候选 '+set.size+'）','ok'); frag.list.push({index:f.index, content:f.content}); }
+    if(frag.parts.size===frag.total && [...frag.parts.values()].every(s=>s.size>0)) solve();
   }
+  function solve(){
+    if(frag.busy) return;
+    frag.busy=true;
+    const idxs=[...Array(frag.total).keys()];
+    const cands=idxs.map(i=>[...(frag.parts.get(i)||[])].slice(0,6));
+    lastScan.cands=Object.fromEntries(idxs.map((i,k)=>[i,cands[k]]));
+    let tried=0, joined=null, ok=false;
+    (function rec(i,acc){
+      if(ok||tried>2000) return;
+      if(i===cands.length){ tried++; const j=acc.join(''); if(sameCrc(frag.crc,crcHex(j))){ ok=true; joined=j; } else if(!joined){ joined=j; } return; }
+      for(const c of cands[i]){ acc.push(c); rec(i+1,acc); acc.pop(); if(ok||tried>2000) return; }
+    })(0,[]);
+    lastScan.total=frag.total; lastScan.crc=frag.crc; lastScan.list=frag.list.slice(); lastScan.joined=joined||'';
+    document.getElementById('rawdump').textContent='joined:\n'+(joined||'');
+    log('分片拼装（'+frag.total+' 片，候选组合尝试 '+tried+' 次）· crc32 '+(ok?'校验通过 ✔':'仍不匹配（标注 '+frag.crc+'）'), ok?'ok':'err');
+    frag.parts=new Map(); frag.list=[]; frag.total=0; frag.crc='';
+    setTimeout(()=>{ if(joined) handleText(joined); frag.busy=false; },250);
+  }
+  document.getElementById('btnDump').onclick=()=>{
+    const text=JSON.stringify(lastScan,null,1);
+    document.getElementById('rawdump').style.display='block';
+    navigator.clipboard.writeText(text).then(()=>log('采集数据已复制（'+text.length+' 字符）· 发给我','ok'),e=>log('复制失败，长按下面文本手动复制','err'));
+  };
   function decodeOne(text){
     if(!text) return;
     if(text.startsWith('tp:multiFragment')){ const f=parseFrag(text); if(f) addFrag(f); return; }
