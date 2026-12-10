@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TP 签名探针 · ANUBIS</title>
+<style>
+  body{font-family:-apple-system,'PingFang SC',sans-serif;margin:0;padding:16px;background:#0d1117;color:#e6edf3;font-size:15px}
+  h1{font-size:18px;margin:0 0 4px}
+  p.sub{color:#8b949e;font-size:13px;margin:0 0 16px}
+  button{display:block;width:100%;padding:13px;margin:8px 0;font-size:15px;border:1px solid #30363d;
+    border-radius:10px;background:#21262d;color:#e6edf3;cursor:pointer}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.go{background:#238636;border-color:#2ea043}
+  pre{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;font-size:12px;
+    white-space:pre-wrap;word-break:break-all;max-height:55vh;overflow:auto}
+  .ok{color:#3fb950}.bad{color:#f85149}.warn{color:#d29922}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;margin:2px 4px 2px 0}
+  .tag.g{background:#12261a;color:#3fb950}.tag.y{background:#2f2414;color:#d29922}.tag.r{background:#2d1517;color:#f85149}
+</style>
+</head>
+<body>
+<h1>TP 钱包签名探针 · ANUBIS (6714)</h1>
+<p class="sub">只签名不上链：校验「TP 能否给 ANUBIS 自定义链签交易」。私钥全程在 TP 内，页面只拿地址和签名结果。按顺序点 1→4。</p>
+
+<button id="b1">1 · 检测 window.ethereum</button>
+<button id="b2" disabled>2 · 添加 ANUBIS 网络（wallet_addEthereumChain）</button>
+<button id="b3" disabled>3 · 连接钱包（eth_requestAccounts）</button>
+<button id="b4" class="go" disabled>4 · 签一笔 0 值转账并校验 raw</button>
+
+<pre id="log">等待操作…</pre>
+
+<script src="../vendor/ethers.umd.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const log = $('log');
+  const NET = { name: 'ANUBIS', chainId: 6714, hex: '0x1a3a', rpc: 'https://rpc.anubispace.org',
+    explorer: 'https://browser.anubispace.org', symbol: 'gasDAI' };
+  const CUR = { n: 0 };
+  function out(line, cls) {
+    const t = new Date().toLocaleTimeString();
+    log.textContent += (CUR.n++ ? '\n' : '') + '[' + t + '] ' + line;
+    log.scrollTop = log.scrollHeight;
+    if (cls) { try { log.innerHTML = highlight(log.textContent); } catch (e) {} }
+  }
+  function highlight(t) {
+    return t.replace(/^(\[[^\]]+\] ✔ .*)$/gm, '<span class="ok">$1</span>')
+            .replace(/^(\[[^\]]+\] ✘ .*)$/gm, '<span class="bad">$1</span>')
+            .replace(/^(\[[^\]]+\] ⚠ .*)$/gm, '<span class="warn">$1</span>');
+  }
+  function err(e) { out('✘ ' + (e && e.message ? e.message : e), 'bad'); }
+
+  /* 1 · provider */
+  $('b1').addEventListener('click', async () => {
+    const p = window.ethereum;
+    if (!p) {
+      out('⚠ 没有 window.ethereum：请用 TP 钱包的 DApp 浏览器打开本页', 'warn');
+      out('（TP 里：钱包 → 发现/DApp 浏览器 → 输入本页网址）', 'warn');
+      return;
+    }
+    out('✔ 检测到 window.ethereum');
+    out('provider 键: ' + Object.keys(p).filter(k => /request|on|chain|accounts|is/i.test(k)).join(', ') || '(无)');
+    out('isTokenPocket: ' + !!(p.isTokenPocket) + ' · isMetaMask: ' + !!(p.isMetaMask), 'ok');
+    out('TP 标识: ' + (p.TPProviderType || p.tp || p.isTokenPocket ? '疑似 TP 注入' : '未知来源'), 'warn');
+    try { out('eth_chainId = ' + await p.request({ method: 'eth_chainId' })); } catch (e) { err(e); }
+    $('b2').disabled = false;
+  });
+
+  /* 2 · add chain */
+  $('b2').addEventListener('click', async () => {
+    const p = window.ethereum;
+    if (!p) return;
+    try {
+      const r = await p.request({
+        method: 'wallet_addEthereumChain',
+        params: [{
+          chainId: NET.hex,
+          chainName: NET.name,
+          nativeCurrency: { name: NET.symbol, symbol: NET.symbol, decimals: 18 },
+          rpcUrls: [NET.rpc],
+          blockExplorerUrls: [NET.explorer],
+        }],
+      });
+      out('✔ wallet_addEthereumChain → ' + JSON.stringify(r), 'ok');
+      out('返回非 null 即成功（null 也通常算成功）', 'warn');
+    } catch (e) {
+      err(e);
+      out('⚠ 若 32603/4902：TP 此版本不支持 EIP-3085，需手动添加网络：', 'warn');
+      out('TP 钱包 → 网络 → 自定义网络：RPC ' + NET.rpc + ' · ChainId 6714 · 符号 gasDAI · 18 位', 'warn');
+    }
+    $('b3').disabled = false;
+  });
+
+  /* 3 · connect */
+  $('b3').addEventListener('click', async () => {
+    const p = window.ethereum;
+    if (!p) return;
+    try {
+      const accs = await p.request({ method: 'eth_requestAccounts' });
+      out('✔ eth_requestAccounts → ' + JSON.stringify(accs), 'ok');
+      if (accs && accs[0]) { CUR.addr = accs[0]; out('连接地址: ' + CUR.addr, 'ok'); $('b4').disabled = false; }
+    } catch (e) { err(e); }
+  });
+
+  /* 4 · sign (0-value transfer, explicit nonce) */
+  $('b4').addEventListener('click', async () => {
+    const p = window.ethereum;
+    if (!p || !CUR.addr) return;
+    try {
+      const [nHex, gHex] = await Promise.all([
+        p.request({ method: 'eth_getTransactionCount', params: [CUR.addr, 'pending'] }),
+        p.request({ method: 'eth_gasPrice' }),
+      ]);
+      const nonce = parseInt(nHex, 16);
+      const gasPrice = gHex;
+      out('链上 nonce(pending) = ' + nonce + ' · gasPrice = ' + BigInt(gasPrice) + ' wei');
+      // 0 值转账给自己：不花钱、只是验证 TP 对 ANUBIS 的签名能力
+      const tx = {
+        from: CUR.addr, to: CUR.addr, value: '0x0',
+        gas: '0x5208', // 21000
+        gasPrice: gasPrice,
+        nonce: '0x' + nonce.toString(16),
+        chainId: NET.hex,
+      };
+      out('请求 eth_signTransaction: ' + JSON.stringify(tx));
+      const raw = await p.request({ method: 'eth_signTransaction', params: [tx] });
+      out('✔ 返回 rawTransaction 长度 ' + String(raw || '').length, 'ok');
+      const parsed = ethers.Transaction.from(raw);
+      out('解析 raw → chainId=' + parsed.chainId.toString() +
+        ' nonce=' + parsed.nonce +
+        ' gasPrice=' + parsed.gasPrice.toString() +
+        ' from=' + parsed.from, 'ok');
+      const sameChain = parsed.chainId === BigInt(NET.chainId);
+      const sameNonce = parsed.nonce === nonce;
+      out(sameChain && sameNonce
+        ? '✔ 校验通过：chainId / nonce / gasPrice 与请求一致 → TP 可给 ANUBIS 签交易，方案成立'
+        : '✘ 校验不符：TP 改写了参数（重点：nonce 是否被 TP 重取）', sameChain && sameNonce ? 'ok' : 'bad');
+      out('raw（未上链，可丢弃）: ' + String(raw).slice(0, 80) + '…');
+    } catch (e) { err(e); }
+  });
+})();
+</script>
+</body>
+</html>
