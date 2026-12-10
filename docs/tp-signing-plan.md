@@ -93,3 +93,34 @@
 - 探针页：`probe/tp-probe.html`（v2：4 种参数变体 + 主网对照 + `personal_sign` + `eth_sendTransaction`）。
 - 测试交易：TP 返回 hash `0x8b93…e965`（截图 OCR 长度异常，精确值以 TP 记录为准）；
   链上核验：地址 `0x2d9c…dc23` 的 nonce 已由 0 变为 1 → 交易确实上链。
+
+## 10. 扫码授权路线（v3 · 待实机验证）
+
+背景：DApp 浏览器 `eth_signTransaction` 实机不可用后，评估 TP 二维码协议能否拿回「只签名」的 raw。
+
+### 10.1 协议事实（官方 scan-protocol）
+
+- **新版 EVM 协议**（Android ≥1.6.7）：请求 `ethereum:signTransaction-version=1.0&protocol=TokenPocket&network=ethereum&chain_id=<id>&data=<json{t from,gas,chainId,to,value,type,maxFeePerGas,maxPriorityFeePerGas,nonce}>`；
+  结果 `ethereum:signTransactionSignature-…&data={"rawTransaction":"0x…"}` —— **只签名、不上链**。
+- **观察/冷钱包格式**：`{"signType":"ethSignTx","blockchain":"ETH","action":"coldWalletSign","sign":{…tx}}`；冷钱包签完直接返回 raw 十六进制。
+- 官方定位：观察钱包生成二维码 → 冷钱包首页扫码入口签 → 冷钱包二维码 → 观察钱包转账弹窗扫码回填。
+  普通 H5 页面直接生成二维码让 TP 扫、`chain_id=6714`、结果回传，均未在文档中承诺，须实机验证。
+- 文档：https://help.tokenpocket.pro/developer-cn/scan-protocol/evm.md 、https://help.tokenpocket.pro/developer-cn/scan-protocol.md
+
+### 10.2 拟用闭环
+
+1. 页面按固定参数（nonce/gasPrice/chainId=6714）生成请求二维码；
+2. TP 扫一扫（或从相册识别本页截图）→ 原生确认 → 签名 → TP 显示签名结果二维码；
+3. 结果二维码截图上传回页面 → `jsQR` 解码 → `ethers.Transaction.from(raw)` 本地校验 chainId/from/nonce；
+4. 校验通过即得到可交中继的 raw（不广播）。单笔预签名恢复可行；批量每笔一码，仅适合少量。
+
+### 10.3 探针
+
+- `probe/tp-qr-probe.html`：A 新版协议 / B coldWalletSign 两种二维码 + 截图回填解码 + 本地校验，不广播。
+- 判定：A 协议在 TP 上能签 6714 并返回 raw → 单笔「预签名 + 中继到点广播」成立；
+  否则维持 v2「到点签名」。
+
+### 10.4 代价
+
+- 每笔 = 一次扫码 + 一次截图回传，全程人工；无回调、无公网依赖。
+- 若 TP 只对「冷钱包入口」生效，普通钱包用户需要额外配置，可行性降级。

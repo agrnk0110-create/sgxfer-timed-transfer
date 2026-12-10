@@ -40,7 +40,7 @@
     <div class="mk" aria-hidden="true"></div>
     <div class="hbt">
       <div class="hb">Web3-Powered DeFi</div>
-      <div class="hsub">ANUBIS · TP 授权签名 · 结论报告 v2</div>
+      <div class="hsub">ANUBIS · TP 授权签名 · 结论报告 v3</div>
     </div>
     <div class="sp"></div>
     <button class="wb on" type="button" title="实机验证完成，结论已定"><i class="dot"></i>已实机验证</button>
@@ -67,6 +67,23 @@
       </div>
     </section>
 
+    <!-- 扫码路线 · 浅暖 -->
+    <section class="repsec cream">
+      <div class="plans">
+        <div class="ph"><span>扫码授权路线</span><em>第二轮验证 · 唯一可能「只签」的 TP 通道</em></div>
+        <div class="rep-lead" style="padding:0 10px 4px">
+          TP 二维码协议（scan-protocol）自带 <code>ethereum:signTransaction</code>：扫二维码签交易，
+          返回 <code>{"rawTransaction":"0x…"}</code>，<b>只签名不上链</b>——正是「预签名交中继」需要的东西。
+          但它官方定位是「观察钱包 ↔ 冷钱包」交互协议，普通 H5 页面能否直接生成二维码让 TP 扫、
+          TP 是否接受 6714 自定义链、签名结果如何回到页面，都需要实机验证。
+        </div>
+        <div class="step"><span class="sn">1</span><div class="stx"><b>页面生成二维码</b>固定 nonce / gasPrice / chainId=6714 的 DAI 转账（A 新版协议 / B coldWalletSign 格式）</div></div>
+        <div class="step"><span class="sn">2</span><div class="stx"><b>TP 扫码签名</b>扫一扫（或从相册识别截图）→ 原生确认窗 → 签名 → 显示签名结果二维码</div></div>
+        <div class="step"><span class="sn">3</span><div class="stx"><b>回传页面</b>签名结果二维码截图上传 → 页面 jsQR 解码 + ethers 校验 chainId/from → 得到 raw（不广播）</div></div>
+        <div class="fine">代价：每笔一个二维码 + 一次截图回传，全程人工，适合少量单笔；大规模批量仍建议「到点签名」。探针页：probe/tp-qr-probe.html</div>
+      </div>
+    </section>
+
     <!-- 实机结果 · 白卡片 -->
     <section class="repsec">
       <div class="plans">
@@ -85,12 +102,13 @@
     <!-- 方案对比 · 浅紫 -->
     <section class="repsec plum">
       <div class="plans">
-        <div class="ph"><span>五条路线对比</span><em>能否只签不发是关键</em></div>
+        <div class="ph"><span>六条路线对比</span><em>能否只签不发是关键</em></div>
         <div class="planrow"><span>① DApp 浏览器 eth_signTransaction</span><span class="cellr"><span class="chipst bad">不可行</span></span></div>
         <div class="planrow"><span>② DeepLink pushTransaction</span><span class="cellr"><span class="chipst warn">签+发，需回调端点</span></span></div>
         <div class="planrow"><span>③ WalletConnect v2</span><span class="cellr"><span class="chipst bad">TP 仅支持 ETH/SOL</span></span></div>
         <div class="planrow"><span>④ 到点签名 eth_sendTransaction</span><span class="cellr"><span class="chipst ok">推荐</span></span></div>
-        <div class="planrow"><span>⑤ 私钥模式（现状）</span><span class="cellr"><span class="chipst">保留</span></span></div>
+        <div class="planrow"><span>⑤ 扫码签名 ethereum:signTransaction</span><span class="cellr"><span class="chipst warn">唯一可能只签 · 待验证</span></span></div>
+        <div class="planrow"><span>⑥ 私钥模式（现状）</span><span class="cellr"><span class="chipst">保留</span></span></div>
         <div class="fine">中继仍保留给私钥模式（预签名 → 到点无人值守广播）；TP 模式不再经过中继。</div>
       </div>
     </section>
@@ -155,10 +173,14 @@
     </section>
 
     <a class="cta rep" href="probe/tp-probe.html">
-      打开探针页 · 复核结论<small> v2：4 变体 + 主网对照 + eth_sendTransaction</small>
+      打开探针页 · 复核 DApp 浏览器结论<small> v2：4 变体 + 主网对照 + eth_sendTransaction</small>
     </a>
 
-    <p class="note">报告更新于 2026-12-10（v2 实机验证后）· 完整规划见 docs/tp-signing-plan.md<br>探针页需在 TokenPocket 钱包的 DApp 浏览器中打开。</p>
+    <a class="cta rep" href="probe/tp-qr-probe.html" style="background:#fff6e0;color:#7a5200;box-shadow:none">
+      打开扫码签名探针 · 实测二维码闭环<small> 生成二维码 + 截图回填解码 + 本地校验</small>
+    </a>
+
+    <p class="note">报告更新于 2026-12-10（v3 新增扫码授权路线）· 完整规划见 docs/tp-signing-plan.md<br>扫码探针可在任意手机浏览器打开，配合 TP 扫一扫截图使用；不广播任何交易。</p>
   </main>
 </div>
 
