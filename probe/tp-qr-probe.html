@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>TP 冷钱包扫码签名矩阵 · ANUBIS 6714</title>
+<title>TP 冷钱包扫码签名 · 动态码采集 · ANUBIS 6714</title>
 <style>
 :root{--ink:#0d1220;--muted:#6b6f85;--line:#e7e4f2;--card:#fff;--page:#f4f5fb;--g:linear-gradient(100deg,#1b2cff,#6a1df5 55%,#d10be8);--green:#0b8459;--red:#b3261e;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box}body{margin:0;padding:18px 14px 40px;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--ink);background:radial-gradient(120% 80% at 100% 0,rgba(16,185,129,.10),transparent 50%),radial-gradient(120% 80% at 0 100%,rgba(120,60,245,.10),transparent 50%),var(--page)}
@@ -17,6 +17,8 @@ h2{font-size:14px;margin:0 0 8px;font-weight:700}
 .btn small{display:block;font-weight:400;color:#6f6a95;font-size:11.5px;margin-top:2px}
 .btn.on{background:var(--g);color:#fff;box-shadow:0 6px 18px rgba(50,30,200,.25)}
 .btn.on small{color:#e6e2ff}
+.btn.off{opacity:.55}
+.btn.off small{color:#8f8aa8}
 #qrbox{display:flex;justify-content:center;padding:10px;background:#fff;border-radius:14px;min-height:110px}
 #qrbox svg{max-width:300px;width:80%}
 textarea{width:100%;min-height:56px;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px var(--mono);resize:vertical}
@@ -29,16 +31,35 @@ textarea{width:100%;min-height:56px;border:1px solid var(--line);border-radius:1
 .uri{font:11.5px var(--mono);color:#453c8f;word-break:break-all;background:#f7f5ff;border-radius:10px;padding:10px;margin-top:8px}
 .foot{color:#8a8fa8;font-size:12px;text-align:center;margin-top:16px}
 button.copy{border:1px solid var(--line);background:#fff;border-radius:8px;font-size:11.5px;padding:4px 10px;color:#5a6080;margin-bottom:6px}
+progress{width:100%;height:10px}
+video{width:100%;border-radius:12px;background:#000;max-height:260px}
+.step{font-size:13px;line-height:1.8;margin:4px 0;color:#333}
+.step b{color:#2a1f6b}
 </style>
 </head>
 <body>
 <div class="w">
-  <h1>TP 冷钱包扫码签名矩阵 · ANUBIS (6714)</h1>
-  <p class="sub">核对协议格式：逐个扫下面的二维码，用 TP 冷钱包「扫码签名」入口，看哪一个会弹交易确认。私钥全程在冷钱包内。</p>
+  <h1>TP 冷钱包扫码签名 · 动态码采集</h1>
+  <p class="sub">已知：冷钱包签名确认后出的是「动态二维码」（多帧动画），截图抓不全。本页按 TP 动态分片协议逐帧采集、拼回签名结果并校验。私钥全程在冷钱包。</p>
 
   <div class="card">
-    <h2>1 · 选一个变体，截图后用冷钱包「扫码签名」扫</h2>
-    <p class="hint">从上到下依次试。每次只需在冷钱包里点「扫码签名」扫二维码，观察反应：<b>弹确认窗 / 报错文案 / 完全没反应</b>。把「哪个卡住了」告诉我就行。</p>
+    <h2>1 · 从冷钱包拿到签名结果（录屏法）</h2>
+    <div class="step"><b>①</b> TP 里点「确定」→ 输入冷钱包密码 → 出现动态二维码（全屏动画）。</div>
+    <div class="step"><b>②</b> 下拉控制中心开启「屏幕录制」，录 <b>6~10 秒</b>（确保动画完整循环一轮），停止。</div>
+    <div class="step"><b>③</b> 录屏保存到相册/文件，用 AirDrop 或「文件」把它弄到这台设备，然后选择下面的视频。</div>
+    <div class="step"><b>④</b> 页面自动抽帧、拼分片、校验 chainId=6714 和签名地址。</div>
+    <p class="hint">只有一部手机也行：iOS 录屏后，用同一台手机的浏览器打开本页，从「照片」里选视频即可。也可以用另一台设备点下面的「摄像头扫描」对着动画实时扫。</p>
+    <input type="file" id="vid" accept="video/*" style="margin-bottom:8px">
+    <video id="vidPreview" controls playsinline preload="metadata" style="display:none"></video>
+    <div id="vidStatus" class="hint" style="min-height:18px"></div>
+    <button class="btn" id="btnCam" style="background:#f0eefc;color:#2a1f6b;text-align:center">或用摄像头实时扫（另一台设备）</button>
+    <video id="camPreview" playsinline muted style="display:none"></video>
+    <button class="btn" id="btnCamStop" style="display:none;background:#fdeceb;color:#b3261e;text-align:center">停止摄像头</button>
+  </div>
+
+  <div class="card">
+    <h2>2 · 待签名请求二维码（做测试用）</h2>
+    <p class="hint">已实测：<b>1、3、4 能弹交易详情；2（URL 编码）冷钱包不认</b>。要复现确认弹窗时用 1/3/4 任意一个。</p>
     <div id="variants"></div>
     <div id="qrbox"><span class="hint" style="align-self:center">选一个变体生成二维码</span></div>
     <div class="uri" id="uriText">—</div>
@@ -46,20 +67,19 @@ button.copy{border:1px solid var(--line);background:#fff;border-radius:8px;font-
   </div>
 
   <div class="card">
-    <h2>2 · 回填签名结果（冷钱包签完会显示结果二维码）</h2>
-    <p class="hint">签名结果二维码截图上传（自动解码），或粘贴文本 / raw 十六进制。不广播，本地校验 chainId 与签名地址。</p>
-    <input type="file" id="file" accept="image/*">
-    <textarea id="paste" placeholder="或粘贴：ethereum:signTransactionSignature-… / 0x raw / JSON"></textarea>
+    <h2>3 · 回填文本 / raw（可选）</h2>
+    <p class="hint">如果能拿到签名结果文本（或 raw 十六进制），直接贴这里。不广播，本地校验。</p>
+    <textarea id="paste" placeholder="或粘贴：ethereum:signTransactionSignature-… / 0x 开头的 raw / JSON"></textarea>
     <button class="btn" id="btnParse" style="background:#f0eefc;color:#2a1f6b;text-align:center">解码并校验</button>
     <div id="result"></div>
   </div>
 
   <div class="card">
-    <h2>3 · 日志</h2>
+    <h2>4 · 日志</h2>
     <div class="log" id="log">等待操作…</div>
   </div>
 
-  <p class="foot">链上参数取自 rpc.anubispace.org · 只签名不上链 · 官方协议：scan-protocol/evm.md</p>
+  <p class="foot">动态分片协议：tp:multiFragment-version=1.0&protocol=TokenPocket&data={"content":"分片_crc32","index":"i/N"} · 只签名不上链</p>
 </div>
 
 <script src="../vendor/ethers.umd.min.js"></script>
@@ -75,7 +95,7 @@ button.copy{border:1px solid var(--line);background:#fff;border-radius:8px;font-
   function log(html, cls){ const t=new Date().toTimeString().slice(0,8); logEl.innerHTML += '\n<span class="'+(cls||'dim')+'">['+t+']</span> '+html; logEl.scrollTop=logEl.scrollHeight; }
   function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 
-  // ---- 请求变体 ----
+  // ---- 请求变体（2 已实测不认） ----
   const tx6714={from:SELF, gas:GAS, chainId:6714, to:SELF, value:'0x0', type:'0x0', gasPrice:'0x2cb417800', nonce:'0x0'};
   const tx6714NoType={from:SELF, gas:GAS, chainId:6714, to:SELF, value:'0x0', gasPrice:'0x2cb417800', nonce:'0x0'};
   const tx6714_1559={from:SELF, gas:GAS, chainId:6714, to:SELF, value:'0x0', type:'0x2', maxFeePerGas:'0x5d21dba00', maxPriorityFeePerGas:'0x2cb417800', nonce:'0x0'};
@@ -84,41 +104,29 @@ button.copy{border:1px solid var(--line);background:#fff;border-radius:8px;font-
   const uri = (chain,data) => 'ethereum:signTransaction-version=1.0&protocol=TokenPocket&network=ethereum&chain_id='+chain+'&data='+data;
 
   const VARIANTS=[
-    {k:'1', t:'A 协议 · 原样 JSON（未编码）', d:'文档原文写法，data 后直接跟 JSON 对象', expect:6714,
-     q:()=>uri(6714, raw(tx6714))},
-    {k:'2', t:'A 协议 · URL 编码 JSON', d:'data 参数做 percent-encoding（最常见网页写法）', expect:6714,
-     q:()=>uri(6714, encodeURIComponent(raw(tx6714)))},
-    {k:'3', t:'A 协议 · 去掉 type 字段', d:'legacy 交易只带 gasPrice，不写 type', expect:6714,
-     q:()=>uri(6714, raw(tx6714NoType))},
-    {k:'4', t:'A 协议 · 1559 形式（type 0x2）', d:'带 maxFeePerGas / maxPriorityFeePerGas', expect:6714,
-     q:()=>uri(6714, raw(tx6714_1559))},
-    {k:'5', t:'B 观察/冷钱包 JSON 格式', d:'{"signType":"ethSignTx","action":"coldWalletSign",…} 文档老格式', expect:6714,
-     q:()=>JSON.stringify({signType:'ethSignTx', blockchain:'ETH', action:'coldWalletSign', sign:tx6714})},
-    {k:'6', t:'主网对照 · chainId=1', d:'同样的 A 协议，但以太坊主网 0 值自转（只验入口/格式）', expect:1,
-     q:()=>uri(1, raw(txMain))},
+    {k:'1', t:'A 协议 · 原样 JSON', d:'✅ 已实测弹确认 · data 后直接 JSON', expect:6714, ok:true, q:()=>uri(6714, raw(tx6714))},
+    {k:'2', t:'A 协议 · URL 编码', d:'❌ 已实测冷钱包不认（data 不能编码）', expect:6714, off:true, q:()=>uri(6714, encodeURIComponent(raw(tx6714)))},
+    {k:'3', t:'A 协议 · 去掉 type', d:'✅ 已实测弹确认 · legacy 只带 gasPrice', expect:6714, ok:true, q:()=>uri(6714, raw(tx6714NoType))},
+    {k:'4', t:'A 协议 · 1559（type 0x2）', d:'✅ 已实测弹确认 · 带 maxFeePerGas', expect:6714, ok:true, q:()=>uri(6714, raw(tx6714_1559))},
+    {k:'5', t:'B coldWalletSign JSON', d:'未测 · 观察/冷钱包老格式', expect:6714, q:()=>JSON.stringify({signType:'ethSignTx', blockchain:'ETH', action:'coldWalletSign', sign:tx6714})},
+    {k:'6', t:'主网对照 chainId=1', d:'未测 · 只验入口/格式', expect:1, q:()=>uri(1, raw(txMain))},
   ];
-
   const wrap=document.getElementById('variants');
   VARIANTS.forEach((v,i)=>{
-    const b=document.createElement('button'); b.className='btn'; b.id='v'+i;
+    const b=document.createElement('button'); b.className='btn'+(v.off?' off':''); b.id='v'+i;
     b.innerHTML=v.k+' · '+v.t+'<small>'+v.d+'</small>';
     b.onclick=()=>{
       document.querySelectorAll('#variants .btn').forEach(x=>x.classList.remove('on'));
       b.classList.add('on');
-      const text=v.q();
-      cur={expectChain:v.expect, raw:text};
+      const text=v.q(); cur={expectChain:v.expect, raw:text};
       qrbox.innerHTML='';
       try{ const q=qrcode(0,'M'); q.addData(text); q.make(); qrbox.innerHTML=q.createSvgTag({cellSize:6, margin:4});
-        uriEl.textContent=text.length+' 字符 · '+v.t; log('变体 '+v.k+' 已生成（'+text.length+' 字符）· 用冷钱包「扫码签名」扫','ok');
-      }catch(e){ qrbox.innerHTML='<span class="hint">生成失败，内容太长（'+text.length+' 字符）</span>'; log('变体 '+v.k+' 生成失败: '+esc(e.message),'err'); }
+        uriEl.textContent=text.length+' 字符 · '+v.t; log('变体 '+v.k+' 已生成（'+text.length+' 字符）','ok');
+      }catch(e){ qrbox.innerHTML='<span class="hint">生成失败，内容太长</span>'; log('变体 '+v.k+' 生成失败: '+esc(e.message),'err'); }
     };
     wrap.appendChild(b);
   });
-
-  document.getElementById('btnCopy').onclick=()=>{
-    if(!cur.raw) return;
-    navigator.clipboard.writeText(cur.raw).then(()=>log('二维码文本已复制到剪贴板','ok'),err=>log('复制失败: '+esc(err.message),'err'));
-  };
+  document.getElementById('btnCopy').onclick=()=>{ if(!cur.raw) return; navigator.clipboard.writeText(cur.raw).then(()=>log('文本已复制','ok'),e=>log('复制失败: '+esc(e.message),'err')); };
 
   // ---- 结果解析 ----
   function extractRaw(text){
@@ -132,42 +140,97 @@ button.copy{border:1px solid var(--line);background:#fff;border-radius:8px;font-
   function verify(rawStr){
     const tx=ethers.Transaction.from(rawStr);
     const res=document.getElementById('result');
-    const expect=cur.expectChain;
+    const expect=cur.expectChain||6714;
     const chainOk=tx.chainId===BigInt(expect);
     const fromOk=tx.from && tx.from.toLowerCase()===SELF.toLowerCase();
-    const ht=tx.hash;
     res.innerHTML =
       '<div><span class="tag '+(chainOk?'ok':'bad')+'">'+(chainOk?'chainId='+expect+' ✔':'chainId='+tx.chainId+' ✘（预期 '+expect+'）')+'</span>'+
       '<span class="tag '+(fromOk?'ok':'bad')+'">'+(fromOk?'签名地址匹配 ✔':'签名地址 '+esc(tx.from||'?')+' ✘')+'</span></div>'+
       '<div class="kv"><b>type</b><span>'+tx.type+'</span><b>from</b><span>'+esc(tx.from||'')+'</span><b>to</b><span>'+esc(tx.to||'')+'</span>'+
       '<b>value</b><span>'+esc(tx.value.toString())+'</span><b>nonce</b><span>'+tx.nonce+'</span><b>gasPrice</b><span>'+esc(tx.gasPrice? tx.gasPrice.toString():'-')+'</span>'+
-      '<b>gasLimit</b><span>'+esc(tx.gasLimit.toString())+'</span><b>hash</b><span>'+esc(ht)+'</span></div>'+
+      '<b>gasLimit</b><span>'+esc(tx.gasLimit.toString())+'</span><b>hash</b><span>'+esc(tx.hash)+'</span></div>'+
       '<div class="uri">rawTransaction: '+esc(rawStr)+'</div>';
-    log('解析成功（'+tx.type+' tx）· chainId='+tx.chainId+' · nonce='+tx.nonce+' · from='+esc(tx.from||'')+' · hash='+esc(ht), chainOk&&fromOk?'ok':'err');
+    log('解析成功（'+tx.type+' tx）· chainId='+tx.chainId+' · nonce='+tx.nonce+' · from='+esc(tx.from||'')+' · hash='+esc(tx.hash), chainOk&&fromOk?'ok':'err');
     if(chainOk&&fromOk) log('✅ 冷钱包扫码闭环成立：拿到只签名、不上链的 raw 交易','ok');
   }
   function handleText(text){
-    log('解码内容: '+esc(text.slice(0,160))+(text.length>160?'…':''), 'dim');
+    log('待解析内容: '+esc(String(text).slice(0,140))+(String(text).length>140?'…':''), 'dim');
     const r=extractRaw(text);
     if(!r.raw){ log('未识别出签名结果（kind='+r.kind+'）','err'); return; }
     log('识别为 '+r.kind+' · raw 长度 '+r.raw.length,'ok');
     try{ verify(r.raw); }catch(e){ log('ethers 解析 raw 失败: '+esc(e.message),'err'); }
   }
-  document.getElementById('file').onchange=e=>{
+
+  // ---- 动态分片协议 ----
+  function crc32(str){ let crc=0xFFFFFFFF; for(let i=0;i<str.length;i++){ crc^=str.charCodeAt(i)&0xFF; for(let k=0;k<8;k++) crc=(crc>>>1)^(0xEDB88320&-(crc&1)); } return (crc^0xFFFFFFFF)>>>0; }
+  function parseFrag(txt){ if(!txt.startsWith('tp:multiFragment')) return null; const i=txt.indexOf('data='); if(i<0) return null; try{ const j=JSON.parse(txt.slice(i+5)); return {content:String(j.content||''), index:String(j.index||'')}; }catch(e){ return null; } }
+  const frag={parts:new Map(), total:0, crc:'', busy:false};
+  function addFrag(f){
+    if(!f||frag.busy) return;
+    const [data,csum]=f.content.split('_'); const m=/^(\d+)\/(\d+)$/.exec(f.index); if(!m) return;
+    const idx=+m[1], tot=+m[2];
+    if(!frag.total){ frag.total=tot; frag.crc=csum; log('动态码共 '+tot+' 片，开始采集…','dim'); }
+    if(tot!==frag.total) return;
+    if(!frag.parts.has(idx)){ frag.parts.set(idx,data); log('采集分片 '+idx+'/'+tot+'（'+frag.parts.size+'/'+tot+'）','ok'); }
+    if(frag.parts.size===frag.total){
+      frag.busy=true;
+      let joined=''; for(let i=0;i<frag.total;i++) joined += frag.parts.get(i)||'';
+      const ok=(''+crc32(joined))===frag.crc;
+      log('分片拼装完成（'+frag.total+' 片）· crc32 '+(ok?'校验通过 ✔':'不匹配（实际 '+crc32(joined)+' vs 标注 '+frag.crc+'）'), ok?'ok':'err');
+      frag.parts=new Map(); frag.total=0; frag.crc='';
+      setTimeout(()=>{ handleText(joined); frag.busy=false; },250);
+    }
+  }
+  function decodeOne(text){
+    if(!text) return;
+    if(text.startsWith('tp:multiFragment')){ const f=parseFrag(text); if(f) addFrag(f); return; }
+    if(/^ethereum:signTransaction(?!Signature)/.test(text)) return; // 请求码不处理
+    if(/^ethereum:|^0x|^\{/.test(text)) handleText(text);
+  }
+
+  // ---- 录屏视频：抽帧解码 ----
+  const vid=document.getElementById('vidPreview'), vidStatus=document.getElementById('vidStatus');
+  document.getElementById('vid').onchange=e=>{
     const f=e.target.files[0]; if(!f) return;
-    const img=new Image();
-    img.onload=()=>{
-      const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height;
-      const ctx=cv.getContext('2d'); ctx.drawImage(img,0,0);
-      const d=ctx.getImageData(0,0,cv.width,cv.height);
-      const code=jsQR(d.data, cv.width, cv.height);
-      if(!code){ log('截图里没识别到二维码，换张更清晰/正方的图','err'); return; }
-      log('截图解码成功','ok'); handleText(code.data);
-    };
-    img.onerror=()=>log('图片加载失败','err');
-    img.src=URL.createObjectURL(f);
+    vid.src=URL.createObjectURL(f); vid.style.display='block';
+    const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
+    let frames=0, hits=0, lastLog=0;
+    const timer=setInterval(async()=>{
+      if(vid.readyState<2) return;
+      cv.width=vid.videoWidth; cv.height=vid.videoHeight; ctx.drawImage(vid,0,0);
+      frames++;
+      try{ const d=ctx.getImageData(0,0,cv.width,cv.height); const code=jsQR(d.data,cv.width,cv.height);
+        if(code){ hits++; decodeOne(code.data); }
+      }catch(err){}
+      vidStatus.textContent='抽帧 '+frames+' · 命中二维码 '+hits+(frag.total?(' · 分片 '+frag.parts.size+'/'+frag.total):'');
+      if(vid.ended || (vid.duration && vid.currentTime>=vid.duration-0.03)){ clearInterval(timer); vidStatus.textContent='抽帧完成：'+frames+' 帧，命中 '+hits+' 帧'+(hits?'':'（没识别到。确认录到了完整动画、视频没压缩太狠）'); log('录屏抽帧结束：'+frames+' 帧 / 命中 '+hits,'dim'); }
+    },70);
+    vid.onended=()=>clearInterval(timer);
+    vid.play().catch(()=>{ vidStatus.textContent='点视频播放键开始抽帧'; });
   };
-  document.getElementById('btnParse').onclick=()=>{ const t=document.getElementById('paste').value.trim(); if(!t){ log('先粘贴或上传','err'); return; } handleText(t); };
+
+  // ---- 摄像头实时扫（另一台设备） ----
+  let camStream=null, camTimer=null;
+  const cam=document.getElementById('camPreview');
+  document.getElementById('btnCam').onclick=async()=>{
+    try{
+      camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      cam.style.display='block'; cam.srcObject=camStream; await cam.play();
+      document.getElementById('btnCamStop').style.display='block';
+      const cv=document.createElement('canvas'), ctx=cv.getContext('2d',{willReadFrequently:true});
+      camTimer=setInterval(()=>{
+        if(!cam.videoWidth) return;
+        cv.width=cam.videoWidth; cv.height=cam.videoHeight; ctx.drawImage(cam,0,0);
+        try{ const d=ctx.getImageData(0,0,cv.width,cv.height); const code=jsQR(d.data,cv.width,cv.height); if(code) decodeOne(code.data); }catch(e){}
+        if(frag.total) vidStatus.textContent='摄像头扫描 · 分片 '+frag.parts.size+'/'+frag.total;
+      },120);
+      log('摄像头已开启，对准冷钱包动态码','ok');
+    }catch(e){ log('无法打开摄像头: '+esc(e.message),'err'); }
+  };
+  document.getElementById('btnCamStop').onclick=()=>{ clearInterval(camTimer); if(camStream) camStream.getTracks().forEach(t=>t.stop()); cam.style.display='none'; document.getElementById('btnCamStop').style.display='none'; log('摄像头已停止','dim'); };
+
+  // ---- 文本回填 ----
+  document.getElementById('btnParse').onclick=()=>{ const t=document.getElementById('paste').value.trim(); if(!t){ log('先粘贴内容','err'); return; } decodeOne(t); };
 })();
 </script>
 </body>
