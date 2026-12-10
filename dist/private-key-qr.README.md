@@ -2,7 +2,7 @@
 
 私钥二维码扫码的单文件模块：**全屏相机自动识别** + **从相册选图**，内置 jsQR，无外部依赖，不上传、不存储。
 
-- 文件：`private-key-qr.js`（UMD，约 277 KB（283,938 字节），jsQR 已打包在里面）
+- 文件：`private-key-qr.js`（UMD，约 277 KB（284,503 字节），jsQR 已打包在里面）
 - 版本：1.0.0
 - 适用：任意网页（原生 JS、Vue、React、Electron 渲染进程等）
 - 许可：封装代码 MIT；内置 jsQR 为 MIT

@@ -20,6 +20,14 @@
  * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
+ *
+ * ── 调用方式（最快 3 行）────────────────────────────────────────
+ * <script src="private-key-qr.js"></script>
+ * const r = await PrivateKeyQr.openCamera({ deriveAddress: k => new ethers.Wallet(k).address });
+ * if (r.ok) input.value = r.privateKey;
+ * 相册：const a = await PrivateKeyQr.openAlbum({ deriveAddress });
+ * 返回：{ ok, privateKey, address, kind, source }；取消 { ok:false, reason:'cancelled' }
+ * 详细参数与错误码见同包 README.md。
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
