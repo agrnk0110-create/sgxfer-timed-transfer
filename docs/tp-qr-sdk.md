@@ -115,7 +115,7 @@ chainId, from, to, valueWei, nonce, gasLimit, gasPriceWei, data(可选), type(�
 ## 构建（改源码时）
 
 ```bash
-./sdk/build.sh   # vendor/qrcode-generator.js + vendor/jsQR.js + sdk/tp-qr-sdk.src.js → dist/tp-qr-sdk.js
+./tp-qr-sdk/build.sh   # vendor/qrcode-generator.js + vendor/jsQR.js + tp-qr-sdk/src/tp-qr-sdk.src.js → dist/tp-qr-sdk.js
 ```
 
 MIT License。qrcode-generator © Kazuhiko Arase（MIT），jsQR © cozmo（Apache-2.0）。

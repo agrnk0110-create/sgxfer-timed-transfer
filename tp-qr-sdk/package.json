@@ -1,0 +1,9 @@
+{
+  "name": "tp-qr-sdk",
+  "version": "1.0.0",
+  "description": "TP（TokenPocket）冷钱包扫码签名 SDK：生成授权二维码 → 冷钱包扫签 → 读回签名交易。纯前端、单文件、不接触私钥。",
+  "main": "tp-qr-sdk.js",
+  "files": ["tp-qr-sdk.js", "README.md", "demo.html"],
+  "keywords": ["tokenpocket", "cold-wallet", "qr", "ethereum", "sign", "evm"],
+  "license": "MIT"
+}

@@ -12,3 +12,6 @@ node_modules/
 # 本地 wrangler 登录态（勿提交）
 .wrangler-home/
 .npm-cache/
+
+# 子项目 tp-qr-sdk：发布用 zip 需要入库
+!tp-qr-sdk/tp-qr-sdk-v1.0.0.zip
